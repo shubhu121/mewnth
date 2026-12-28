@@ -1,8 +1,11 @@
+import os
+import re
 import shutil
 import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 
 stages = {
@@ -32,6 +35,23 @@ failures = {
 }
 started = time.monotonic()
 finished = threading.Event()
+root = Path(__file__).resolve().parents[2]
+tracked = set(subprocess.run(["git", "ls-files", "-z"], cwd=root, text=True, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL).stdout.split("\0"))
+diagnostics = set()
+
+
+def compiler_error(line):
+    if "error:" not in line and not line.startswith("e: "):
+        return None
+    match = re.match(r"(?:e:\s*)?(?:file://)?([^:\n]{1,512}\.(swift|kts?)):([1-9][0-9]{0,5})(?=[:\s])", line.strip())
+    if not match:
+        return None
+    category = "Swift compiler error" if match[2] == "swift" else "Kotlin compiler error"
+    path = match[1] if match[1] in tracked else os.path.relpath(match[1], root)
+    if path in tracked and re.fullmatch(r"[a-zA-Z0-9_./-]{1,180}", path):
+        return f"{category} at {path}:{match[3]}"
+    return category
 
 
 def report(message):
@@ -53,7 +73,14 @@ with subprocess.Popen(sys.argv[1:], stdout=subprocess.PIPE, stderr=subprocess.ST
         failure = next((key for key in failures if key in line), None)
         if failure:
             report(failures.pop(failure))
+        if len(diagnostics) < 3:
+            diagnostic = compiler_error(line)
+            if diagnostic:
+                diagnostics.add(diagnostic)
     status = build.wait()
 finished.set()
+if status:
+    for diagnostic in sorted(diagnostics):
+        report(diagnostic)
 report(f"Finished with status {status}")
 sys.exit(status if status >= 0 else 128 - status)

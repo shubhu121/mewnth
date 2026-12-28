@@ -33,7 +33,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if ! git diff --quiet "$BASE" HEAD -- iosApp shared/src/commonMain shared/src/iosMain \
-              gradle gradlew gradle.properties '*.gradle.kts' .github/workflows/ci.yml; then
+              gradle gradlew gradle.properties '*.gradle.kts' .github/workflows/ci.yml tools/ci/build-progress.py; then
             echo 'ios=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
@@ -65,7 +65,7 @@ jobs:
     name: ${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && 'No iOS build for metadata edit' || 'iOS app and WidgetKit extension' }}
     needs: android
     if: needs.android.outputs.ios == 'true' && !github.event.pull_request.draft
-    runs-on: ${{ github.run_attempt > 1 && 'macos-15-intel' || 'macos-15' }}
+    runs-on: macos-15-intel
     timeout-minutes: 25
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
