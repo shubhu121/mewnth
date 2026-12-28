@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Walks through Mewnth on a connected emulator and saves screenshots, a recording, and the log.
 
-Usage: tour.py <measure apk> <output folder>
+Usage: tour.py <apk> <output folder> [older apk]
+The APK is tested exactly as given. With an older one, the update from it is tested first.
 Needs an emulator that allows `adb root`, because it moves the clock to check midnight and reminders.
 """
 import datetime
@@ -14,6 +15,7 @@ import traceback
 import xml.etree.ElementTree as ElementTree
 
 APK, OUT = sys.argv[1], pathlib.Path(sys.argv[2])
+OLDER = sys.argv[3] if len(sys.argv) > 3 else None
 OUT.mkdir(parents=True, exist_ok=True)
 PACKAGE = "app.mewnth"
 failures = []
@@ -95,10 +97,40 @@ WIDTH, HEIGHT = size
 today = datetime.date.fromisoformat(shell("date +%F").strip())
 
 
+def running():
+    return bool(shell(f"pidof {PACKAGE}").strip())
+
+
+def version():
+    return re.findall(r"version(?:Code|Name)=\S+", shell(f"dumpsys package {PACKAGE}"))[:2]
+
+
 def launch():
+    if OLDER:
+        adb("install", "-r", OLDER, check=True)
+        print("older version", version())
+        open_app()
+        print("older version runs:", running())
+        shell("logcat -c")
     adb("install", "-r", APK, check=True)
+    print("installed", version())
     open_app()
+    time.sleep(4)
     shot("app-first-launch")
+    if not running():
+        report()
+        sys.exit("The app does not stay open")
+    find("New event")
+    fresh_app()
+    shot("app-second-launch")
+
+
+def update_keeps_events():
+    adb("install", "-r", APK, check=True)
+    open_app(f"mewnth://day/{today}")
+    find("Dentist")
+    shot("app-day-after-update")
+    shell("input keyevent KEYCODE_BACK")
 
 
 def write_events():
@@ -187,20 +219,38 @@ def phone_calendar():
 
 
 def place_widgets():
-    for widget in ("Today", "Upcoming", "Month"):
-        shell(f"am start -n {PACKAGE}/.android.PinWidgetActivity --es widget {widget}")
-        time.sleep(3)
-        if widget == "Today":
-            shot("widget-pin-dialog")
-        tap("(Add to home screen|Add automatically|ADD AUTOMATICALLY|Add)")
+    """Places the three widgets from the launcher's own list, the way a person does."""
+    for title in ("Today", "Coming up", "Month"):
+        home()
+        shell(f"input swipe {WIDTH // 2} {int(HEIGHT * 0.45)} {WIDTH // 2} {int(HEIGHT * 0.45)} 1500")
         time.sleep(2)
-        shell("input keyevent KEYCODE_BACK")
+        tap("Widgets")
+        time.sleep(3)
+        for _ in range(12):
+            try:
+                x, y = find("Mewnth", wait=2)
+                if y < HEIGHT * 0.88:
+                    break
+            except LookupError:
+                pass
+            shell(f"input swipe {WIDTH // 2} {int(HEIGHT * 0.8)} {WIDTH // 2} {int(HEIGHT * 0.45)} 400")
+            time.sleep(1)
+        shell(f"input tap {x} {y}")
+        time.sleep(3)
+        for _ in range(5):
+            try:
+                find(f"{title}.*", wait=2)
+                break
+            except LookupError:
+                shell(f"input swipe {WIDTH // 2} {int(HEIGHT * 0.8)} {WIDTH // 2} {int(HEIGHT * 0.5)} 400")
+        shot(f"widget-picker-{title.lower().replace(' ', '-')}")
+        tap(f"{title}.*")
+        tap("Add.*")
+        time.sleep(4)
     home()
-    time.sleep(6)
+    time.sleep(8)
     shot("home-widgets")
-    shell(f"input swipe {int(WIDTH * 0.85)} {HEIGHT // 2} {int(WIDTH * 0.15)} {HEIGHT // 2} 250")
-    time.sleep(3)
-    shot("home-widgets-page-2")
+    print(shell("dumpsys appwidget | grep -A2 -i 'provider=.*mewnth' | head -20"))
 
 
 def every_theme():
@@ -270,13 +320,16 @@ def report():
     for line in log.splitlines():
         if re.search(r"FATAL EXCEPTION|MewnthPerf|exceeds maximum bitmap|ANR in app.mewnth|GlanceAppWidget.*(rror|xception)", line):
             print(line)
-    if "FATAL EXCEPTION" in log and f"Process: {PACKAGE}" in log:
+    if f"Process: {PACKAGE}" in log:
         failures.append("crash")
 
 
-shell("settings put global window_animation_scale 1")
+shell("settings put global hide_error_dialogs 1")
 shell("logcat -G 16M")
-for action in (launch, speed_test, write_events, stickers, turn_pages, phone_calendar, place_widgets, every_theme, tap_widget_day, midnight, report):
+actions = [launch, write_events, stickers, update_keeps_events, turn_pages, phone_calendar, place_widgets, every_theme, tap_widget_day, midnight, report]
+if "TestResultsActivity" in shell(f"dumpsys package {PACKAGE}"):
+    actions.insert(1, speed_test)
+for action in actions:
     step(action)
 print("failures:", failures)
 sys.exit(1 if failures else 0)

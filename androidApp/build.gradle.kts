@@ -17,8 +17,8 @@ android {
         applicationId = "app.mewnth"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     androidResources {
@@ -61,5 +61,6 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.androidx.work)
     implementation(libs.compose.ui)
 }

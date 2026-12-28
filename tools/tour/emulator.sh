@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Creates and boots a clean emulator, then runs the tour on it.
-# Usage: emulator.sh <system image package> <apk> <output folder>
+# Usage: emulator.sh <system image package> <apk> <output folder> [older apk]
 set -euo pipefail
-image=$1 apk=$2 out=$3
+image=$1 apk=$2 out=$3 older=${4:-}
 export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
 mkdir -p "$ANDROID_AVD_HOME"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
@@ -26,4 +26,4 @@ until booted; do
 done
 sleep 25
 adb shell input keyevent 82
-python3 "$(dirname "$0")/tour.py" "$apk" "$out"
+python3 "$(dirname "$0")/tour.py" "$apk" "$out" $older
