@@ -13,6 +13,7 @@ import app.mewnth.ui.CalendarState
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -68,6 +69,7 @@ class PageTurnTest {
         onRoot().performTouchInput { up() }
         repeat(90) { next() }
         assertTrue(!state.deck.isMoving, "still moving after $by")
+        assertNull(state.sheet, "opened a day after $by")
         return frames
     }
 

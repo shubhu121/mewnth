@@ -394,8 +394,9 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.turnPage
             travelled += change.positionChange()
             velocity.addPosition(change.uptimeMillis, change.position)
             if (travelled.getDistance() > viewConfiguration.touchSlop) {
-                if (abs(travelled.y) > abs(travelled.x)) return@awaitEachGesture
+                // A swipe up or down turns nothing, but it is not a tap on a day either.
                 change.consume()
+                if (abs(travelled.y) > abs(travelled.x)) return@awaitEachGesture
                 started = change
             }
         }
