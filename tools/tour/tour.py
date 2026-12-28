@@ -283,6 +283,12 @@ def place_widgets():
     print(shell("dumpsys appwidget | grep -A2 -i 'provider=.*mewnth' | head -20"))
 
 
+def first_page():
+    """The launcher stays on the page a widget was last added to. The other widgets are on the page before it."""
+    shell(f"input swipe {int(WIDTH * 0.15)} {int(HEIGHT * 0.75)} {int(WIDTH * 0.85)} {int(HEIGHT * 0.75)} 250")
+    time.sleep(2)
+
+
 def every_theme():
     fresh_app()
     for name in ("Doodle", "Meadow", "Peekaboo", "Riso", "Pantry"):
@@ -299,9 +305,8 @@ def every_theme():
         home()
         time.sleep(4)
         shot(f"home-{name.lower()}")
-        shell(f"input swipe {int(WIDTH * 0.85)} {HEIGHT // 2} {int(WIDTH * 0.15)} {HEIGHT // 2} 250")
-        time.sleep(2)
-        shot(f"home-{name.lower()}-page-2")
+        first_page()
+        shot(f"home-{name.lower()}-page-1")
 
 
 def tap_widget_day():
@@ -328,6 +333,8 @@ def midnight():
     time.sleep(35)
     print("clock", shell("date"))
     shot("home-after-midnight")
+    first_page()
+    shot("home-after-midnight-page-1")
 
 
 def speed_test():
