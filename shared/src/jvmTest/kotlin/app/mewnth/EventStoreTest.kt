@@ -84,6 +84,27 @@ class EventStoreTest {
         assertEquals(LocalDate(2027, 1, 4), dates(LocalDate(2027, 1, 1), LocalDate(2027, 1, 31)).first())
     }
 
+    @Test
+    fun aNewWayOfRepeatingStartsAsEarlyAsItCan() = runBlocking {
+        fun change(from: CalendarEvent, shown: LocalDate, to: Repeat): List<LocalDate> = runBlocking {
+            app.events.save(from)
+            app.events.save(from.copy(startDate = shown, endDate = shown, repeat = to), stored().single(), shown, SeriesScope.All)
+            dates(LocalDate(2027, 1, 1), LocalDate(2027, 3, 31)).also { app.events.delete(stored().single(), shown, SeriesScope.All) }
+        }
+        val saturday = LocalDate(2027, 1, 2)
+        val weekdays = weekly.copy(startDate = saturday, endDate = saturday, repeat = Repeat.Weekdays)
+        assertEquals(
+            listOf(saturday, LocalDate(2027, 2, 2), LocalDate(2027, 3, 2)),
+            change(weekdays, LocalDate(2027, 2, 2), Repeat.Monthly),
+        )
+        assertEquals(
+            listOf(LocalDate(2027, 1, 15), LocalDate(2027, 2, 15), LocalDate(2027, 3, 15)),
+            change(weekly, LocalDate(2027, 3, 15), Repeat.Monthly),
+        )
+        assertEquals(LocalDate(2027, 1, 5), change(weekdays, LocalDate(2027, 2, 2), Repeat.Weekly).first())
+        assertEquals(first, change(weekly, LocalDate(2027, 1, 18), Repeat.Daily).first())
+    }
+
     private fun monthly(start: LocalDate) = weekly.copy(startDate = start, endDate = start, repeat = Repeat.Monthly)
 
     private fun dates(from: LocalDate, to: LocalDate) = runBlocking { app.occurrences(from, to).map { it.startDate } }
