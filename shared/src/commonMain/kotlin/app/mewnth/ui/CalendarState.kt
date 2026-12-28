@@ -13,7 +13,6 @@ import app.mewnth.model.yearMonth
 import app.mewnth.ownOccurrences
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -134,18 +133,17 @@ class CalendarState(val app: Mewnth, internal val clock: Clock = Clock.System) {
 
     /** Loads the phone's calendars around the visible month, again whenever they change. */
     suspend fun followDeviceCalendars(month: YearMonth) {
-        combine(app.settings.state, app.platform.deviceCalendars.changes.onStart { emit(Unit) }) { settings, _ -> settings }
-            .collectLatest { settings ->
-                if (!settings.showDeviceCalendars) {
-                    deviceMonths = emptyMap()
-                    return@collectLatest
-                }
-                val months = (-2..2).map { monthFromIndex(month.index + it) }
-                val all = app.deviceOccurrences(months.first().firstDay, months.last().lastDay)
-                deviceMonths = months.associateWith { shown ->
-                    all.filter { it.startDate <= shown.lastDay && it.endDate >= shown.firstDay }
-                }
+        if (!app.settings.state.value.showDeviceCalendars) {
+            deviceMonths = emptyMap()
+            return
+        }
+        val months = (-2..2).map { monthFromIndex(month.index + it) }
+        app.platform.deviceCalendars.changes.onStart { emit(Unit) }.collectLatest {
+            val all = app.deviceOccurrences(months.first().firstDay, months.last().lastDay)
+            deviceMonths = months.associateWith { shown ->
+                all.filter { it.startDate <= shown.lastDay && it.endDate >= shown.firstDay }
             }
+        }
     }
 
     fun occurrences(month: YearMonth): List<Occurrence> =

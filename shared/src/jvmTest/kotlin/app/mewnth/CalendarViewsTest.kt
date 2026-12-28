@@ -3,6 +3,7 @@ package app.mewnth
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -22,10 +23,16 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.LayoutDirection
 import app.mewnth.model.Occurrence
 import app.mewnth.model.yearMonth
+import app.mewnth.platform.DeviceCalendars
+import app.mewnth.platform.Platform
 import app.mewnth.ui.App
 import app.mewnth.ui.CalendarState
 import app.mewnth.ui.CalendarView
 import app.mewnth.ui.Sheet
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
@@ -217,6 +224,67 @@ class CalendarViewsTest {
             val edit = state.sheet as Sheet.Editor
             assertEquals(Occurrence.Source.Mewnth(event.id), edit.occurrence?.source)
             onNode(hasText("Edit event")).assertExists()
+        }
+    }
+
+    @Test
+    fun allDayUsesOnlyTheSelectedDateUnlessTheUserChoseAnEndDate() {
+        val state = CalendarState(Mewnth(TestPlatform()), fixedClock(start))
+        state.openDay(leap)
+        state.sheet = Sheet.Editor(leap, initialMinute = 1410)
+        calendar(state) {
+            val allDay = onNode(hasText("All day"))
+            allDay.performClick()
+            onAllNodes(hasText("29 Feb 2028")).assertCountEquals(2)
+            allDay.performClick()
+            onNode(hasText("1 Mar 2028")).assertExists()
+            onNode(hasText("00:30")).assertExists()
+            allDay.performClick()
+            onAllNodes(hasSetTextAction())[0].performTextInput("Day off")
+            onNode(hasText("Save")).performScrollTo().performClick()
+            val store = state.app.events
+            waitUntil(timeoutMillis = 5_000) { store.contents.value.events.isNotEmpty() }
+            val event = store.contents.value.events.single()
+            assertTrue(event.isAllDay)
+            assertEquals(leap, event.startDate)
+            assertEquals(leap, event.endDate)
+        }
+    }
+
+    @Test
+    fun changesAfterFirstGrantReachTheVisibleDayWithoutSwitchingMonths() {
+        val platform = TestPlatform()
+        val notifications = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val calendars = object : DeviceCalendars by platform.deviceCalendars {
+            var allowed = false
+            override fun isAllowed() = allowed
+            override suspend fun requestAccess(): Boolean {
+                allowed = true
+                return true
+            }
+
+            override val changes = flow {
+                if (allowed) emitAll(notifications) else awaitCancellation()
+            }
+        }
+        val app = Mewnth(object : Platform by platform {
+            override val deviceCalendars = calendars
+        })
+        val state = CalendarState(app, fixedClock(start))
+        state.openDay(start)
+        calendar(state) {
+            tap("Settings")
+            onNode(hasText("Calendars on this phone")).performClick()
+            settle()
+            assertTrue(calendars.allowed)
+            assertEquals(1, notifications.subscriptionCount.value)
+            runOnIdle { state.back() }
+            val holiday = Occurrence(Occurrence.Source.Device("work", "Work"), "Office closed", "", start, null, start, null)
+            platform.deviceEvents = listOf(holiday)
+            assertTrue(notifications.tryEmit(Unit))
+            settle()
+            onNode(hasContentDescription("Office closed,", substring = true)).assertIsDisplayed()
+            state.assertPage(CalendarView.Day, start)
         }
     }
 

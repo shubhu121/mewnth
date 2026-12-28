@@ -71,6 +71,7 @@ private data class Draft(
     val repeat: Repeat,
     val until: LocalDate?,
     val reminder: Int?,
+    val automaticEnd: Boolean = false,
 ) {
     val isValid: Boolean
         get() = title.isNotBlank() && (endDate > startDate || endDate == startDate && (allDay || endMinute >= startMinute)) &&
@@ -89,6 +90,12 @@ private data class Draft(
         )
     }
 
+    fun asAllDay(enabled: Boolean): Draft {
+        if (!automaticEnd) return copy(allDay = enabled)
+        val end = if (!enabled && endMinute < startMinute) startDate.plus(1, DateTimeUnit.DAY) else startDate
+        return copy(allDay = enabled, endDate = end)
+    }
+
     fun toEvent() = CalendarEvent(
         id = 0,
         title = title.trim(),
@@ -105,7 +112,7 @@ private data class Draft(
 
 private fun newDraft(date: LocalDate): Draft {
     val nextHour = (Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).time.hour + 1).coerceAtMost(22) * 60
-    return Draft("", "", false, date, nextHour, date, nextHour + 60, Repeat.None, null, null)
+    return Draft("", "", false, date, nextHour, date, nextHour + 60, Repeat.None, null, null, automaticEnd = true)
 }
 
 private fun draftOf(event: CalendarEvent, occurrence: Occurrence) = Draft(
@@ -174,7 +181,7 @@ fun EventEditor(state: CalendarState, locale: LocaleInfo, sheet: Sheet.Editor, o
             shape = MaterialTheme.shapes.medium,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
-        ToggleRow(stringResource(Res.string.all_day), null, draft.allDay) { draft = draft.copy(allDay = it) }
+        ToggleRow(stringResource(Res.string.all_day), null, draft.allDay) { draft = draft.asAllDay(it) }
         WhenRow(stringResource(Res.string.starts), locale, draft.startDate, draft.startMinute.takeIf { !draft.allDay }, {
             picking = Picking.StartDate
         }) { picking = Picking.StartTime }
@@ -235,10 +242,10 @@ fun EventEditor(state: CalendarState, locale: LocaleInfo, sheet: Sheet.Editor, o
 
     when (picking) {
         Picking.StartDate -> PickDate(draft.startDate, { picking = null }) { draft = draft.startingAt(date = it) }
-        Picking.EndDate -> PickDate(draft.endDate, { picking = null }) { draft = draft.copy(endDate = it) }
+        Picking.EndDate -> PickDate(draft.endDate, { picking = null }) { draft = draft.copy(endDate = it, automaticEnd = false) }
         Picking.Until -> PickDate(draft.until ?: draft.startDate, { picking = null }) { draft = draft.copy(until = maxOf(it, draft.startDate)) }
         Picking.StartTime -> PickTime(draft.startMinute, locale, { picking = null }) { draft = draft.startingAt(minute = it) }
-        Picking.EndTime -> PickTime(draft.endMinute, locale, { picking = null }) { draft = draft.copy(endMinute = it) }
+        Picking.EndTime -> PickTime(draft.endMinute, locale, { picking = null }) { draft = draft.copy(endMinute = it, automaticEnd = false) }
         null -> Unit
     }
     asking?.let { question ->

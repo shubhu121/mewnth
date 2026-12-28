@@ -40,6 +40,7 @@ data class Occurrence(
     val endDate: LocalDate,
     val endMinute: Int?,
     val color: Int? = null,
+    val deviceFinishDate: LocalDate? = null,
 ) {
     sealed interface Source {
         data class Mewnth(val eventId: Long) : Source
@@ -47,6 +48,7 @@ data class Occurrence(
     }
 
     operator fun contains(date: LocalDate): Boolean = date in startDate..endDate
+    val finishDate: LocalDate get() = deviceFinishDate ?: endDate
 
     companion object {
         val dayOrder: Comparator<Occurrence> =

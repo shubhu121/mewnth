@@ -45,13 +45,18 @@ class DayTimelineTest {
 
     @Test
     fun phoneCalendarsStoreTheLastOccupiedDateForAMidnightFinish() {
-        val event = event(1360, 0).copy(source = phone)
+        val event = event(1360, 0).copy(source = phone, deviceFinishDate = after)
         assertEquals(after, event.finishDate)
         assertEquals(DayBlock(event, 1360, MinutesPerDay), dayTimeline(date, listOf(event)).blocks.single())
         assertTrue(dayTimeline(after, listOf(event)).blocks.isEmpty())
         val long = event.copy(startDate = before)
         assertEquals(DayBlock(long, 0, MinutesPerDay), dayTimeline(date, listOf(long)).blocks.single())
-        val point = event.copy(startMinute = 0)
+        val wholeDay = event.copy(startMinute = 0)
+        assertEquals(after, wholeDay.finishDate)
+        assertEquals(DayBlock(wholeDay, 0, MinutesPerDay), dayTimeline(date, listOf(wholeDay)).blocks.single())
+        assertTrue(dayTimeline(after, listOf(wholeDay)).blocks.isEmpty())
+        val point = wholeDay.copy(deviceFinishDate = date)
+        assertEquals(date, point.finishDate)
         assertEquals(0, dayTimeline(date, listOf(point)).blocks.single().end)
     }
 

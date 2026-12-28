@@ -124,7 +124,9 @@ fun App(
     val inMonth = nav.view == CalendarView.Month
 
     LaunchedEffect(state) { state.followMidnight() }
-    LaunchedEffect(state, month) { state.followDeviceCalendars(month) }
+    LaunchedEffect(state, month, settings.showDeviceCalendars, settings.hiddenCalendars) {
+        state.followDeviceCalendars(month)
+    }
 
     fun stick(date: LocalDate, image: String) {
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)

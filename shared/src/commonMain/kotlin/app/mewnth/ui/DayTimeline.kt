@@ -2,9 +2,7 @@ package app.mewnth.ui
 
 import app.mewnth.model.MinutesPerDay
 import app.mewnth.model.Occurrence
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.plus
 
 internal const val SlotMinutes = 30
 
@@ -20,12 +18,6 @@ internal data class DayBlock(
 internal data class DayBand(val blocks: List<DayBlock>, val columns: Int, val bottom: Int)
 
 internal data class DayTimeline(val allDay: List<Occurrence>, val bands: List<DayBand>)
-
-private val Occurrence.endsAtMidnight: Boolean
-    get() = source is Occurrence.Source.Device && endMinute == 0 && (startDate < endDate || startMinute != 0)
-
-internal val Occurrence.finishDate: LocalDate
-    get() = if (endsAtMidnight) endDate.plus(1, DateTimeUnit.DAY) else endDate
 
 internal fun dayTimeline(date: LocalDate, occurrences: List<Occurrence>): DayTimeline {
     val (allDay, timed) = occurrences.filter { date in it }.partition { it.startMinute == null }
