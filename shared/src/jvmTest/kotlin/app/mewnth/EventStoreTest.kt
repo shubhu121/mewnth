@@ -67,12 +67,119 @@ class EventStoreTest {
     }
 
     @Test
-    fun turningASeriesIntoOneEventShowsItEvenIfItsFirstDateWasDeleted() = runBlocking {
+    fun turningASeriesIntoOneEventKeepsTheDateOnScreen() = runBlocking {
         app.events.save(weekly)
         app.events.delete(stored().single(), first, SeriesScope.This)
         val day = LocalDate(2027, 1, 18)
         app.events.save(weekly.copy(startDate = day, endDate = day, repeat = Repeat.None), stored().single(), day, SeriesScope.All)
-        assertEquals(listOf(4 to "Pottery"), titles())
+        assertEquals(listOf(18 to "Pottery"), titles())
+    }
+
+    @Test
+    fun repeatingAWeekendSeriesOnWeekdaysKeepsItsEarlierDates() = runBlocking {
+        val saturday = LocalDate(2027, 1, 2)
+        app.events.save(weekly.copy(startDate = saturday, endDate = saturday))
+        val shown = LocalDate(2027, 1, 16)
+        app.events.save(weekly.copy(startDate = shown, endDate = shown, repeat = Repeat.Weekdays), stored().single(), shown, SeriesScope.All)
+        assertEquals(LocalDate(2027, 1, 4), dates(LocalDate(2027, 1, 1), LocalDate(2027, 1, 31)).first())
+    }
+
+    @Test
+    fun aNewWayOfRepeatingStartsAsEarlyAsItCan() = runBlocking {
+        fun change(from: CalendarEvent, shown: LocalDate, to: Repeat): List<LocalDate> = runBlocking {
+            app.events.save(from)
+            app.events.save(from.copy(startDate = shown, endDate = shown, repeat = to), stored().single(), shown, SeriesScope.All)
+            dates(LocalDate(2027, 1, 1), LocalDate(2027, 3, 31)).also { app.events.delete(stored().single(), shown, SeriesScope.All) }
+        }
+        val saturday = LocalDate(2027, 1, 2)
+        val weekdays = weekly.copy(startDate = saturday, endDate = saturday, repeat = Repeat.Weekdays)
+        assertEquals(
+            listOf(saturday, LocalDate(2027, 2, 2), LocalDate(2027, 3, 2)),
+            change(weekdays, LocalDate(2027, 2, 2), Repeat.Monthly),
+        )
+        assertEquals(
+            listOf(LocalDate(2027, 1, 15), LocalDate(2027, 2, 15), LocalDate(2027, 3, 15)),
+            change(weekly, LocalDate(2027, 3, 15), Repeat.Monthly),
+        )
+        assertEquals(LocalDate(2027, 1, 5), change(weekdays, LocalDate(2027, 2, 2), Repeat.Weekly).first())
+        assertEquals(first, change(weekly, LocalDate(2027, 1, 18), Repeat.Daily).first())
+    }
+
+    private fun monthly(start: LocalDate) = weekly.copy(startDate = start, endDate = start, repeat = Repeat.Monthly)
+
+    private fun dates(from: LocalDate, to: LocalDate) = runBlocking { app.occurrences(from, to).map { it.startDate } }
+
+    @Test
+    fun movingAWholeMonthlySeriesLandsOnTheChosenDay() = runBlocking {
+        app.events.save(monthly(LocalDate(2027, 1, 15)))
+        val chosen = LocalDate(2027, 3, 15)
+        app.events.save(monthly(chosen), stored().single(), LocalDate(2027, 2, 15), SeriesScope.All)
+        assertEquals(
+            listOf(LocalDate(2027, 2, 15), chosen, LocalDate(2027, 4, 15)),
+            dates(LocalDate(2027, 1, 1), LocalDate(2027, 4, 30)),
+        )
+    }
+
+    @Test
+    fun movingAMonthlySeriesToThe31stStartsInAMonthThatHasOne() = runBlocking {
+        app.events.save(monthly(LocalDate(2027, 2, 10)))
+        val chosen = LocalDate(2027, 3, 31)
+        app.events.save(monthly(chosen), stored().single(), LocalDate(2027, 3, 10), SeriesScope.All)
+        assertEquals(listOf(chosen, LocalDate(2027, 5, 31)), dates(LocalDate(2027, 1, 1), LocalDate(2027, 6, 30)))
+    }
+
+    @Test
+    fun movingAMonthlySeriesToThe31stAndBackLosesNothing() = runBlocking {
+        app.events.save(monthly(LocalDate(2027, 2, 10)))
+        app.events.delete(stored().single(), LocalDate(2027, 4, 10), SeriesScope.This)
+        val before = dates(LocalDate(2027, 1, 1), LocalDate(2027, 12, 31))
+        val tenth = LocalDate(2027, 3, 10)
+        val last = LocalDate(2027, 3, 31)
+        app.events.save(monthly(last), stored().single(), tenth, SeriesScope.All)
+        assertEquals(listOf(last, LocalDate(2027, 5, 31), LocalDate(2027, 7, 31)), dates(LocalDate(2027, 1, 1), LocalDate(2027, 7, 31)))
+        app.events.save(monthly(last).copy(title = "Renamed"), stored().single(), last, SeriesScope.All)
+        app.events.save(monthly(tenth), stored().single(), last, SeriesScope.All)
+        assertEquals(before, dates(LocalDate(2027, 1, 1), LocalDate(2027, 12, 31)))
+        assertEquals(LocalDate(2027, 2, 10), before.first())
+    }
+
+    @Test
+    fun aDeletedFebruaryIsRememberedWhileTheSeriesIsOnThe31st() = runBlocking {
+        val tenth = LocalDate(2027, 1, 10)
+        val last = LocalDate(2027, 1, 31)
+        app.events.save(monthly(tenth))
+        app.events.delete(stored().single(), LocalDate(2027, 2, 10), SeriesScope.This)
+        app.events.save(monthly(last), stored().single(), tenth, SeriesScope.All)
+        assertEquals(listOf(last, LocalDate(2027, 3, 31)), dates(LocalDate(2027, 1, 1), LocalDate(2027, 4, 30)))
+        app.events.save(monthly(tenth), stored().single(), last, SeriesScope.All)
+        assertEquals(listOf(tenth, LocalDate(2027, 3, 10), LocalDate(2027, 4, 10)), dates(LocalDate(2027, 1, 1), LocalDate(2027, 4, 30)))
+    }
+
+    @Test
+    fun movingAYearlySeriesToALeapDayAndBackLosesNothing() = runBlocking {
+        val yearly = { date: LocalDate -> monthly(date).copy(repeat = Repeat.Yearly) }
+        app.events.save(yearly(LocalDate(2027, 2, 10)))
+        app.events.delete(stored().single(), LocalDate(2029, 2, 10), SeriesScope.This)
+        val before = dates(LocalDate(2027, 1, 1), LocalDate(2033, 12, 31))
+        val tenth = LocalDate(2028, 2, 10)
+        val leap = LocalDate(2028, 2, 29)
+        app.events.save(yearly(leap), stored().single(), tenth, SeriesScope.All)
+        assertEquals(listOf(leap, LocalDate(2032, 2, 29)), dates(LocalDate(2027, 1, 1), LocalDate(2033, 12, 31)))
+        app.events.save(yearly(tenth), stored().single(), leap, SeriesScope.All)
+        assertEquals(before, dates(LocalDate(2027, 1, 1), LocalDate(2033, 12, 31)))
+    }
+
+    @Test
+    fun aDeletedMonthStaysDeletedWhenTheSeriesIsSplitOrMoved() = runBlocking {
+        for (scope in listOf(SeriesScope.ThisAndFuture, SeriesScope.All)) {
+            val start = LocalDate(2027, 1, 15)
+            app.events.save(monthly(start))
+            app.events.delete(stored().single(), LocalDate(2027, 2, 15), SeriesScope.This)
+            val chosen = LocalDate(2027, 2, 15)
+            app.events.save(monthly(chosen), stored().single(), start, scope)
+            assertEquals(listOf(chosen, LocalDate(2027, 4, 15)), dates(LocalDate(2027, 1, 1), LocalDate(2027, 4, 30)), "$scope")
+            app.events.delete(stored().single(), chosen, SeriesScope.All)
+        }
     }
 
     @Test

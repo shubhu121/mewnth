@@ -24,6 +24,8 @@ data class CalendarEvent(
     val repeatUntil: LocalDate?,
     val reminderMinutes: Int?,
     val skippedDates: Set<LocalDate> = emptySet(),
+    /** The day a monthly or yearly series falls on, when its first month is too short to have it. */
+    val repeatDay: Int? = null,
 ) {
     val isAllDay: Boolean get() = startMinute == null
     val spanDays: Int get() = startDate.daysUntil(endDate)
@@ -72,6 +74,59 @@ fun CalendarEvent.occurrencesBetween(from: LocalDate, to: LocalDate): List<Occur
 fun CalendarEvent.happens(): Boolean =
     repeat == Repeat.None || repeatUntil == null || occurrencesBetween(startDate, repeatUntil).isNotEmpty()
 
+/**
+ * The earliest start, not before [from], of a series that falls on [to]. Weekdays never fall on a weekend, and then any
+ * start is as good, so they take [from] too.
+ */
+fun Repeat.earliestStart(from: LocalDate, to: LocalDate): LocalDate = when (this) {
+    Repeat.None -> to
+    Repeat.Daily, Repeat.Weekdays -> from
+    Repeat.Weekly -> to.minus(from.daysUntil(to) / 7 * 7, DateTimeUnit.DAY)
+    Repeat.Fortnightly -> to.minus(from.daysUntil(to) / 14 * 14, DateTimeUnit.DAY)
+    Repeat.Monthly -> monthsBetween(from, to).mapNotNull { it.dayOrNull(to.day) }.first { it >= from }
+    Repeat.Yearly -> (from.year..to.year).asSequence()
+        .mapNotNull { YearMonth(it, to.month).dayOrNull(to.day) }
+        .first { it >= from }
+}
+
+/** The first date the series shows, before any was skipped. */
+fun CalendarEvent.firstDate(notAfter: LocalDate): LocalDate =
+    copy(skippedDates = emptySet()).occurrencesBetween(startDate, notAfter).firstOrNull()?.startDate ?: startDate
+
+/**
+ * Where [date] of a series goes when the series is moved so that its occurrence on [from] is on [to]. The third
+ * occurrence stays the third, however long the months between are. A month without that day has no occurrence, and its
+ * last day holds the place, so that moving the series back finds it again.
+ */
+fun Repeat.move(date: LocalDate, from: LocalDate, to: LocalDate): LocalDate = when (this) {
+    Repeat.Monthly -> monthFromIndex(to.yearMonth.index + date.yearMonth.index - from.yearMonth.index).dayOrLast(to.day)
+    Repeat.Yearly -> YearMonth(to.year + date.year - from.year, to.month).dayOrLast(to.day)
+    Repeat.Weekdays -> weekdayFromCount(to.weekdayCount + date.weekdayCount - from.weekdayCount)
+    else -> date.plus(from.daysUntil(to), DateTimeUnit.DAY)
+}
+
+/** The whole series after its occurrence on [from] was moved to [to]. */
+fun CalendarEvent.moved(from: LocalDate, to: LocalDate): CalendarEvent {
+    val start = repeat.move(startDate, from, to)
+    val keepsDay = repeat == Repeat.Monthly || repeat == Repeat.Yearly
+    return copy(
+        startDate = start,
+        endDate = start.plus(spanDays, DateTimeUnit.DAY),
+        repeatDay = to.day.takeIf { keepsDay && it != start.day },
+        skippedDates = skippedDates.map { repeat.move(it, from, to) }.toSet(),
+    )
+}
+
+/** Counts Mondays to Fridays. Saturday and Sunday count as the Monday after them. */
+private val LocalDate.weekdayCount: Int
+    get() {
+        val days = toEpochDays().toInt() + 3
+        return days.floorDiv(7) * 5 + minOf(days.mod(7), 5)
+    }
+
+private fun weekdayFromCount(count: Int): LocalDate =
+    LocalDate.fromEpochDays(count.floorDiv(5) * 7 + count.mod(5) - 3)
+
 private fun CalendarEvent.startDatesOverlapping(from: LocalDate, to: LocalDate): Sequence<LocalDate> {
     val first = maxOf(startDate, from.minus(spanDays, DateTimeUnit.DAY))
     val last = if (repeat == Repeat.None) minOf(startDate, to) else minOf(repeatUntil ?: to, to)
@@ -82,9 +137,9 @@ private fun CalendarEvent.startDatesOverlapping(from: LocalDate, to: LocalDate):
         Repeat.Weekdays -> everyDays(1, first, last).filter { it.dayOfWeek.isoDayNumber <= 5 }
         Repeat.Weekly -> everyDays(7, first, last)
         Repeat.Fortnightly -> everyDays(14, first, last)
-        Repeat.Monthly -> monthsBetween(first, last).mapNotNull { it.dayOrNull(startDate.day) }
+        Repeat.Monthly -> monthsBetween(first, last).mapNotNull { it.dayOrNull(repeatDay ?: startDate.day) }
         Repeat.Yearly -> (first.year..last.year).asSequence()
-            .mapNotNull { YearMonth(it, startDate.month).dayOrNull(startDate.day) }
+            .mapNotNull { YearMonth(it, startDate.month).dayOrNull(repeatDay ?: startDate.day) }
     }.filter { it in first..last }
 }
 
@@ -98,6 +153,8 @@ private fun monthsBetween(first: LocalDate, last: LocalDate): Sequence<YearMonth
     (first.year * 12 + first.month.number - 1..last.year * 12 + last.month.number - 1)
         .asSequence()
         .map(::monthFromIndex)
+
+private fun YearMonth.dayOrLast(day: Int): LocalDate = dayOrNull(day) ?: lastDay
 
 private fun YearMonth.dayOrNull(day: Int): LocalDate? =
     if (day <= numberOfDays) LocalDate(year, month, day) else null

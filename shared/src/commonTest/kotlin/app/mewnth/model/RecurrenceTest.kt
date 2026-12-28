@@ -1,6 +1,10 @@
 package app.mewnth.model
 
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -80,6 +84,41 @@ class RecurrenceTest {
         assertTrue(event(start, Repeat.None, until = LocalDate(2027, 1, 9)).happens())
         // 10 January 2027 is a Sunday, so a weekday series that ends that day has no dates either.
         assertFalse(event(start, Repeat.Weekdays, until = start).happens())
+    }
+
+    private fun CalendarEvent.fallsOn(date: LocalDate): Boolean = date in starts(date, date)
+
+    @Test
+    fun theEarliestStartIsTheFirstThatLeadsToTheDate() {
+        val to = LocalDate(2028, 2, 29)
+        for (repeat in Repeat.entries) for (days in listOf(0, 1, 6, 13, 14, 27, 59, 400, 1500)) {
+            val from = to.minus(days, DateTimeUnit.DAY)
+            val tried = generateSequence(from) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= to }
+            assertEquals(tried.first { event(it, repeat).fallsOn(to) }, repeat.earliestStart(from, to), "$repeat, $days days")
+        }
+        val saturday = LocalDate(2027, 1, 16)
+        assertEquals(LocalDate(2017, 1, 2), Repeat.Weekdays.earliestStart(LocalDate(2017, 1, 2), saturday))
+    }
+
+    @Test
+    fun aMovedSeriesFallsOnTheChosenDateAndKeepsItsPlaces() {
+        val series = listOf(Repeat.Daily, Repeat.Weekdays, Repeat.Weekly, Repeat.Fortnightly, Repeat.Monthly, Repeat.Yearly)
+        for (repeat in series) for (startDay in listOf(4, 15, 29)) for (days in listOf(-40, -3, 1, 28, 31, 200)) {
+            val before = event(LocalDate(2027, 1, startDay), repeat)
+            val dates = before.starts(before.startDate, LocalDate(2033, 1, 31)).take(6)
+            for (from in dates) {
+                val to = from.plus(days, DateTimeUnit.DAY)
+                if (repeat == Repeat.Weekdays && to.dayOfWeek.isoDayNumber > 5) continue
+                val after = before.moved(from, to)
+                assertTrue(after.fallsOn(to), "$repeat $from to $to starts ${after.startDate}")
+                for (date in dates) {
+                    val place = repeat.move(date, from, to)
+                    val hasDay = repeat !in listOf(Repeat.Monthly, Repeat.Yearly) || place.day == to.day
+                    assertEquals(hasDay, after.fallsOn(place), "$repeat $date became $place when $from moved to $to")
+                }
+                assertEquals(before, after.moved(to, from), "$repeat $from to $to and back")
+            }
+        }
     }
 
     @Test

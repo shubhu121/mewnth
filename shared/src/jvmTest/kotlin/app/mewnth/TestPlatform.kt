@@ -45,7 +45,10 @@ fun fixedClock(date: LocalDate): Clock = object : Clock {
 }
 
 /** Runs the shared code on a desktop JVM, so pages can be tested and rendered without a phone. */
-class TestPlatform(private val language: Locale = Locale.UK) : Platform {
+class TestPlatform(
+    private val language: Locale = Locale.UK,
+    private val database: () -> SqlDriver = { JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also(MewnthDatabase.Schema::create) },
+) : Platform {
     val scheduled = mutableListOf<List<CalendarEvent>>()
     var deviceEvents = emptyList<Occurrence>()
 
@@ -73,8 +76,7 @@ class TestPlatform(private val language: Locale = Locale.UK) : Platform {
         }
     }
 
-    override fun openDatabase(): SqlDriver =
-        JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also(MewnthDatabase.Schema::create)
+    override fun openDatabase(): SqlDriver = database()
 
     override fun readAsset(path: String): ByteArray =
         checkNotNull(javaClass.classLoader.getResourceAsStream("composeResources/app.mewnth.resources/files/$path")) { path }
