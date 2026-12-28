@@ -3,6 +3,7 @@ package app.mewnth.model
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -83,6 +84,20 @@ class RecurrenceTest {
         assertTrue(event(start, Repeat.None, until = LocalDate(2027, 1, 9)).happens())
         // 10 January 2027 is a Sunday, so a weekday series that ends that day has no dates either.
         assertFalse(event(start, Repeat.Weekdays, until = start).happens())
+    }
+
+    private fun CalendarEvent.fallsOn(date: LocalDate): Boolean = date in starts(date, date)
+
+    @Test
+    fun theEarliestStartIsTheFirstThatLeadsToTheDate() {
+        val to = LocalDate(2028, 2, 29)
+        for (repeat in Repeat.entries) for (days in listOf(0, 1, 6, 13, 14, 27, 59, 400, 1500)) {
+            val from = to.minus(days, DateTimeUnit.DAY)
+            val tried = generateSequence(from) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= to }
+            assertEquals(tried.first { event(it, repeat).fallsOn(to) }, repeat.earliestStart(from, to), "$repeat, $days days")
+        }
+        val saturday = LocalDate(2027, 1, 16)
+        assertEquals(LocalDate(2017, 1, 2), Repeat.Weekdays.earliestStart(LocalDate(2017, 1, 2), saturday))
     }
 
     @Test
