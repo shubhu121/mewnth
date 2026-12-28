@@ -74,9 +74,20 @@ fun CalendarEvent.occurrencesBetween(from: LocalDate, to: LocalDate): List<Occur
 fun CalendarEvent.happens(): Boolean =
     repeat == Repeat.None || repeatUntil == null || occurrencesBetween(startDate, repeatUntil).isNotEmpty()
 
-/** Whether the series itself, before any date was skipped, falls on [date]. */
-fun CalendarEvent.fallsOn(date: LocalDate): Boolean =
-    copy(skippedDates = emptySet()).occurrencesBetween(date, date).any { it.startDate == date }
+/**
+ * The earliest start, not before [from], of a series that falls on [to]. Weekdays never fall on a weekend, and then any
+ * start is as good, so they take [from] too.
+ */
+fun Repeat.earliestStart(from: LocalDate, to: LocalDate): LocalDate = when (this) {
+    Repeat.None -> to
+    Repeat.Daily, Repeat.Weekdays -> from
+    Repeat.Weekly -> to.minus(from.daysUntil(to) / 7 * 7, DateTimeUnit.DAY)
+    Repeat.Fortnightly -> to.minus(from.daysUntil(to) / 14 * 14, DateTimeUnit.DAY)
+    Repeat.Monthly -> monthsBetween(from, to).mapNotNull { it.dayOrNull(to.day) }.first { it >= from }
+    Repeat.Yearly -> (from.year..to.year).asSequence()
+        .mapNotNull { YearMonth(it, to.month).dayOrNull(to.day) }
+        .first { it >= from }
+}
 
 /** The first date the series shows, before any was skipped. */
 fun CalendarEvent.firstDate(notAfter: LocalDate): LocalDate =

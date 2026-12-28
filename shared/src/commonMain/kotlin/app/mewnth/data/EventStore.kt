@@ -3,7 +3,7 @@ package app.mewnth.data
 import app.mewnth.db.MewnthDatabase
 import app.mewnth.model.CalendarEvent
 import app.mewnth.model.Repeat
-import app.mewnth.model.fallsOn
+import app.mewnth.model.earliestStart
 import app.mewnth.model.firstDate
 import app.mewnth.model.happens
 import app.mewnth.model.moved
@@ -136,17 +136,11 @@ class EventStore(platform: Platform, scope: CoroutineScope) {
         mewnthQueries.skipDate(id, date.toEpochDays())
     }
 
-    /**
-     * A new way of repeating starts as early as it can while still leading to the date on screen. When it never falls
-     * on that date, like weekdays on a Saturday, it keeps the old start.
-     */
+    /** A new way of repeating starts as early as it can, from the old start on, while still leading to the date on screen. */
     private fun CalendarEvent.repeatingLike(event: CalendarEvent, occurrence: LocalDate): CalendarEvent {
         val oldStart = if (repeatDay == null) startDate else firstDate(notAfter = occurrence)
         val shifted = oldStart.plus(occurrence.daysUntil(event.startDate), DateTimeUnit.DAY)
-        val start = generateSequence(shifted) { it.plus(1, DateTimeUnit.DAY) }
-            .takeWhile { it <= event.startDate }
-            .firstOrNull { event.copy(startDate = it).fallsOn(event.startDate) }
-        return event.copy(startDate = start ?: shifted)
+        return event.copy(startDate = event.repeat.earliestStart(shifted, event.startDate))
     }
 
     private fun MewnthDatabase.endSeriesBefore(event: CalendarEvent, date: LocalDate) {
