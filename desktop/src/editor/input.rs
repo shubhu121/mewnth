@@ -11,7 +11,7 @@ struct Cluster {
     bytes: Range<usize>,
     left: Pixels,
     right: Pixels,
-    rtl: bool,
+    level: Level,
 }
 
 impl Cluster {
@@ -37,7 +37,7 @@ impl Cluster {
                     bytes: start..text.len(),
                     left: x,
                     right: width,
-                    rtl: bidi.levels[start].is_rtl(),
+                    level: bidi.levels[start],
                 }
             })
             .collect();
@@ -61,7 +61,11 @@ impl Cluster {
             }
             let advance = (cluster.right - cluster.left) / count as f32;
             for i in 0..count {
-                let logical = if cluster.rtl { to - i - 1 } else { from + i };
+                let logical = if cluster.level.is_rtl() {
+                    to - i - 1
+                } else {
+                    from + i
+                };
                 let end = starts.get(logical + 1).copied().unwrap_or(text.len());
                 cells.push(Self {
                     bytes: starts[logical]..end,
@@ -71,7 +75,7 @@ impl Cluster {
                     } else {
                         cluster.left + advance * (i + 1) as f32
                     },
-                    rtl: cluster.rtl,
+                    level: cluster.level,
                 });
             }
         }
@@ -84,13 +88,19 @@ impl Cluster {
         } else {
             self.bytes.start
         };
-        let x = if trailing != self.rtl {
+        let x = if trailing != self.level.is_rtl() {
             self.right
         } else {
             self.left
         };
         (index, x)
     }
+}
+
+#[derive(Clone, Copy)]
+struct VisualOrigin {
+    index: usize,
+    level: Level,
 }
 
 struct Layout {
@@ -130,7 +140,7 @@ impl Layout {
         let Some(cluster) = self.cluster_at(x) else {
             return (self.shaped.closest_index_for_x(x), false);
         };
-        let trailing = (x > (cluster.left + cluster.right) / 2.) != cluster.rtl;
+        let trailing = (x > (cluster.left + cluster.right) / 2.) != cluster.level.is_rtl();
         (cluster.edge(trailing).0, trailing)
     }
 
@@ -147,14 +157,16 @@ impl Layout {
         index: usize,
         affinity: bool,
         left: bool,
-        direction: Option<bool>,
-    ) -> (usize, bool, bool) {
+        origin: Option<VisualOrigin>,
+    ) -> (usize, bool, VisualOrigin) {
         let x = self.offset_at(index, affinity);
-        let prefer_rtl = direction.unwrap_or_else(|| {
-            self.clusters
+        let origin = origin.unwrap_or_else(|| VisualOrigin {
+            index,
+            level: self
+                .clusters
                 .iter()
                 .find(|c| c.edge(affinity) == (index, x))
-                .is_some_and(|c| c.rtl)
+                .map_or_else(Level::ltr, |c| c.level),
         });
         let boundary = if left {
             self.clusters
@@ -166,19 +178,23 @@ impl Layout {
             self.clusters.iter().find(|c| c.right > x).map(|c| c.right)
         };
         let Some(boundary) = boundary else {
-            return (index, affinity, prefer_rtl);
+            return (index, affinity, origin);
         };
-        let cluster = self
+        let (index, trailing) = self
             .clusters
             .iter()
             .filter(|c| c.left == boundary || c.right == boundary)
-            .min_by_key(|c| c.rtl != prefer_rtl)
+            .map(|c| {
+                let trailing = (boundary == c.left) == c.level.is_rtl();
+                (c.edge(trailing).0, trailing, c.level)
+            })
+            .min_by_key(|(index, _, level)| (*level != origin.level, index.abs_diff(origin.index)))
+            .map(|(index, trailing, _)| (index, trailing))
             .expect("boundary belongs to a visual cluster");
-        let trailing = (boundary == cluster.left) == cluster.rtl;
-        (cluster.edge(trailing).0, trailing, prefer_rtl)
+        (index, trailing, origin)
     }
 
-    fn collapse(&self, selection: Range<usize>, left: bool) -> Option<(usize, bool, bool)> {
+    fn collapse(&self, selection: Range<usize>, left: bool) -> Option<(usize, bool, VisualOrigin)> {
         let mut selected = self
             .clusters
             .iter()
@@ -188,8 +204,16 @@ impl Layout {
         } else {
             selected.next_back()?
         };
-        let trailing = left == cluster.rtl;
-        Some((cluster.edge(trailing).0, trailing, cluster.rtl))
+        let trailing = left == cluster.level.is_rtl();
+        let index = cluster.edge(trailing).0;
+        Some((
+            index,
+            trailing,
+            VisualOrigin {
+                index,
+                level: cluster.level,
+            },
+        ))
     }
 
     fn rects(&self, range: Range<usize>) -> Vec<Bounds<Pixels>> {
@@ -227,7 +251,7 @@ pub(super) struct Line {
     anchor: usize,
     head: usize,
     trailing: bool,
-    preferred_rtl: Option<bool>,
+    visual_origin: Option<VisualOrigin>,
     pub marked: Option<Range<usize>>,
     layout: Option<Layout>,
 }
@@ -260,7 +284,7 @@ impl Line {
             anchor: text.len(),
             head: text.len(),
             trailing: true,
-            preferred_rtl: None,
+            visual_origin: None,
             text,
             marked: None,
             layout: None,
@@ -284,7 +308,7 @@ impl Line {
         self.anchor = range.start;
         self.head = range.end;
         self.trailing = true;
-        self.preferred_rtl = None;
+        self.visual_origin = None;
     }
 
     pub fn select_all(&mut self) {
@@ -292,7 +316,7 @@ impl Line {
     }
 
     fn move_to(&mut self, index: usize, extend: bool) {
-        self.preferred_rtl = None;
+        self.visual_origin = None;
         self.trailing = index > self.head;
         if !extend {
             self.anchor = index;
@@ -309,13 +333,13 @@ impl Line {
             && layout.shaped.text.as_ref() == self.text
         {
             let left = key == "left";
-            let (index, affinity, direction) =
+            let (index, affinity, origin) =
                 layout.collapse(self.selection(), left).unwrap_or_else(|| {
-                    layout.visual_step(self.head, self.trailing, left, self.preferred_rtl)
+                    layout.visual_step(self.head, self.trailing, left, self.visual_origin)
                 });
             self.move_to(index, false);
             self.trailing = affinity;
-            self.preferred_rtl = Some(direction);
+            self.visual_origin = Some(origin);
             return;
         }
         let next = match key {
@@ -677,6 +701,22 @@ mod tests {
         };
         layout.shaped.text = text.to_owned().into();
         layout
+    }
+
+    #[test]
+    fn numeric_run_round_trips_do_not_change_the_deletion_target() {
+        for (click, index, expected) in [(41., 8, "abc א12"), (39., 4, "abcאב12")] {
+            let mut line = Line::new("abc אב12".into());
+            line.layout = Some(bidi_layout(&line.text, &[0, 1, 2, 3, 8, 9, 6, 4]));
+            line.point_at(px(click), false, 1);
+            assert_eq!(line.head, index);
+            for key in ["right", "left", "left", "right"] {
+                line.navigate(key, false, false);
+            }
+            assert_eq!(line.head, index);
+            line.erase(true, false);
+            assert_eq!(line.text, expected);
+        }
     }
 
     #[test]
