@@ -155,7 +155,7 @@ fun List<Occurrence>.countsIn(month: YearMonth): Map<LocalDate, Int> {
     val counts = HashMap<LocalDate, Int>()
     for (occurrence in this) {
         val first = maxOf(occurrence.startDate, month.firstDay)
-        val last = minOf(occurrence.endDate, month.lastDay)
+        val last = minOf(occurrence.lastOccupiedDate, month.lastDay)
         for (offset in 0..first.daysUntil(last)) {
             val date = first.plus(offset, DateTimeUnit.DAY)
             counts[date] = (counts[date] ?: 0) + 1

@@ -5,6 +5,7 @@ import app.mewnth.model.MinutesPerDay
 import app.mewnth.model.Occurrence
 import app.mewnth.model.Repeat
 import app.mewnth.model.occurrencesBetween
+import app.mewnth.model.yearMonth
 import kotlinx.datetime.LocalDate
 import kotlin.random.Random
 import kotlin.test.Test
@@ -63,10 +64,33 @@ class DayTimelineTest {
     @Test
     fun aSavedMidnightEndpointAndLateInstantRemainReachable() {
         val midnight = event(1370, 0).copy(startDate = before)
+        val point = event(0, 0)
         val instant = event(1439, 1439)
-        val blocks = dayTimeline(date, listOf(instant, midnight)).blocks
-        assertEquals(listOf(DayBlock(midnight, 0, 0), DayBlock(instant, 1439, 1439)), blocks)
+        val items = listOf(instant, midnight, point)
+        assertEquals(listOf(DayBlock(midnight, 1370, MinutesPerDay)), dayTimeline(before, items).blocks)
+        val blocks = dayTimeline(date, items).blocks
+        assertEquals(listOf(DayBlock(point, 0, 0), DayBlock(instant, 1439, 1439)), blocks)
         blocks.forEach { assertEquals(SlotMinutes, it.bottom - it.start) }
+    }
+
+    @Test
+    fun midnightIsExclusiveForOccupiedDatesButRemainsTheRealFinish() {
+        val watch = CalendarEvent(9, "Watch", "", date, 0, after, 0, Repeat.None, null, null)
+        val night = watch.occurrencesBetween(date, after).single()
+        assertEquals(after, night.finishDate)
+        assertEquals(DayBlock(night, 0, MinutesPerDay), dayTimeline(date, listOf(night)).blocks.single())
+        assertTrue(after !in night)
+        assertTrue(watch.occurrencesBetween(after, after).isEmpty())
+        assertTrue(listOf(night).countsIn(after.yearMonth).isEmpty())
+        val daily = watch.copy(repeat = Repeat.Daily).occurrencesBetween(after, after)
+        assertEquals(listOf(after), daily.map { it.startDate })
+        val multi = watch.copy(startDate = before, startMinute = 1380).occurrencesBetween(date, date).single()
+        assertEquals(mapOf(before to 1, date to 1), listOf(multi).countsIn(date.yearMonth))
+        assertTrue(after !in multi)
+        val pastMidnight = watch.copy(endMinute = 1).occurrencesBetween(after, after).single()
+        assertEquals(DayBlock(pastMidnight, 0, 1), dayTimeline(after, listOf(pastMidnight)).blocks.single())
+        val holiday = watch.copy(startMinute = null, endMinute = null).occurrencesBetween(after, after).single()
+        assertEquals(listOf(holiday), dayTimeline(after, listOf(holiday)).allDay)
     }
 
     @Test

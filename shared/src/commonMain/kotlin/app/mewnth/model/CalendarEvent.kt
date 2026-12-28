@@ -47,7 +47,13 @@ data class Occurrence(
         data class Device(val calendarId: String, val calendarName: String) : Source
     }
 
-    operator fun contains(date: LocalDate): Boolean = date in startDate..endDate
+    val lastOccupiedDate: LocalDate =
+        if (source is Source.Mewnth && startMinute != null && endMinute == 0 && endDate > startDate) {
+            endDate.minus(1, DateTimeUnit.DAY)
+        } else {
+            endDate
+        }
+    operator fun contains(date: LocalDate): Boolean = date in startDate..lastOccupiedDate
     val finishDate: LocalDate get() = deviceFinishDate ?: endDate
 
     companion object {
@@ -70,6 +76,7 @@ fun CalendarEvent.occurrencesBetween(from: LocalDate, to: LocalDate): List<Occur
                 endMinute = endMinute,
             )
         }
+        .filter { it.lastOccupiedDate >= from }
         .toList()
 
 /** False for a series that ends before its first date, which could never be seen, opened, or deleted. */

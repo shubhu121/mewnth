@@ -21,7 +21,9 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.LayoutDirection
+import app.mewnth.model.CalendarEvent
 import app.mewnth.model.Occurrence
+import app.mewnth.model.Repeat
 import app.mewnth.model.yearMonth
 import app.mewnth.platform.DeviceCalendars
 import app.mewnth.platform.Platform
@@ -29,10 +31,12 @@ import app.mewnth.ui.App
 import app.mewnth.ui.CalendarState
 import app.mewnth.ui.CalendarView
 import app.mewnth.ui.Sheet
+import app.mewnth.widget.WidgetSource
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
@@ -225,6 +229,46 @@ class CalendarViewsTest {
             assertEquals(Occurrence.Source.Mewnth(event.id), edit.occurrence?.source)
             onNode(hasText("Edit event")).assertExists()
         }
+    }
+
+    @Test
+    fun aSavedEventEndingAtMidnightLeavesTheNextDaysFirstSlotFree() {
+        val app = Mewnth(TestPlatform())
+        val state = CalendarState(app, fixedClock(start))
+        val next = LocalDate(2028, 1, 1)
+        state.openDay(start)
+        calendar(state) {
+            onNode(hasContentDescription("New event, 23:00")).performScrollTo().performTouchInput { click() }
+            settle()
+            onAllNodes(hasSetTextAction())[0].performTextInput("Countdown")
+            onNode(hasText("Save")).performScrollTo().performClick()
+            waitUntil(timeoutMillis = 5_000) { app.events.contents.value.events.isNotEmpty() }
+            settle()
+            onNode(hasContentDescription("Countdown,", substring = true)).performScrollTo().performTouchInput { click() }
+            settle()
+            onNode(hasText("Edit event")).assertExists()
+            onNode(hasText("1 Jan 2028")).assertExists()
+            onNode(hasText("00:00")).assertExists()
+            runOnIdle { state.back() }
+            settle()
+            onNode(hasContentDescription("Saturday 1 January", substring = true)).performTouchInput { click() }
+            settle()
+            state.assertPage(CalendarView.Day, next)
+            onNode(hasContentDescription("New event, 00:00")).performScrollTo().performTouchInput { click() }
+            settle()
+            assertEquals(Sheet.Editor(next, initialMinute = 0), state.sheet)
+            onNode(hasContentDescription("Countdown,", substring = true)).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun widgetMarksAndUpcomingDoNotIncludeAnExclusiveMidnight() = runBlocking {
+        val app = Mewnth(TestPlatform())
+        val day = LocalDate(2028, 2, 28)
+        app.events.save(CalendarEvent(0, "Late train", "", day, 1380, leap, 0, Repeat.None, null, null))
+        val widget = WidgetSource(app).content(null, leap, rightToLeft = false)
+        assertEquals(mapOf(day to 1), widget.scene.marks)
+        assertTrue(widget.upcoming.isEmpty())
     }
 
     @Test

@@ -76,7 +76,7 @@ class MewnthIos(private val writeSnapshot: (String) -> Unit) {
             phoneCalendars = settings.showDeviceCalendars,
             hiddenCalendars = settings.hiddenCalendars.toList(),
             events = contents.ownOccurrences(from, to).sortedBy { it.startDate }.take(MaxEvents).map {
-                WidgetSnapshot.Event(it.title, it.startDate.toString(), it.startMinute, it.endDate.toString())
+                WidgetSnapshot.Event(it.title, it.startDate.toString(), it.startMinute, it.lastOccupiedDate.toString())
             },
             stickers = contents.stickers.values.map { WidgetSnapshot.Sticker(it.date.toString(), it.image, it.tilt) },
         )
