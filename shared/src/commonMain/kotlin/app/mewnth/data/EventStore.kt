@@ -75,9 +75,9 @@ class EventStore(platform: Platform, scope: CoroutineScope) {
                     val start = if (event.repeat == original.repeat) {
                         original.movedStart(occurrence, moved)
                     } else {
-                        // A new way of repeating keeps the old start if that still leads to the date on screen.
+                        // A new way of repeating keeps the old start, unless only a new one leads to the date on screen.
                         val shifted = original.startDate.plus(occurrence.daysUntil(moved), DateTimeUnit.DAY)
-                        if (event.copy(startDate = shifted).fallsOn(moved)) shifted else moved
+                        if (event.fallsOn(moved) && !event.copy(startDate = shifted).fallsOn(moved)) moved else shifted
                     }
                     update(event.copy(id = original.id, startDate = start, endDate = start.plus(event.spanDays, DateTimeUnit.DAY)))
                     mewnthQueries.deleteSkippedDates(original.id)

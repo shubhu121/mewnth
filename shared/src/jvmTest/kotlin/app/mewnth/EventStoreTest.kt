@@ -75,6 +75,15 @@ class EventStoreTest {
         assertEquals(listOf(18 to "Pottery"), titles())
     }
 
+    @Test
+    fun repeatingAWeekendSeriesOnWeekdaysKeepsItsEarlierDates() = runBlocking {
+        val saturday = LocalDate(2027, 1, 2)
+        app.events.save(weekly.copy(startDate = saturday, endDate = saturday))
+        val shown = LocalDate(2027, 1, 16)
+        app.events.save(weekly.copy(startDate = shown, endDate = shown, repeat = Repeat.Weekdays), stored().single(), shown, SeriesScope.All)
+        assertEquals(LocalDate(2027, 1, 4), dates(LocalDate(2027, 1, 1), LocalDate(2027, 1, 31)).first())
+    }
+
     private fun monthly(start: LocalDate) = weekly.copy(startDate = start, endDate = start, repeat = Repeat.Monthly)
 
     private fun dates(from: LocalDate, to: LocalDate) = runBlocking { app.occurrences(from, to).map { it.startDate } }
