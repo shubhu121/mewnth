@@ -1,0 +1,81 @@
+name: Mobile CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Shared tests and Android release
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      ios: ${{ steps.changes.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: changes
+        name: Check whether the iOS build is affected
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if ! git diff --quiet "$BASE" HEAD -- iosApp shared/src/commonMain shared/src/iosMain \
+              gradle gradlew gradle.properties '*.gradle.kts' .github/workflows/ci.yml; then
+            echo 'ios=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+      - name: Test shared code, cross-compile iOS and shrink the app with its widgets
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0'
+          ./gradlew --no-daemon --no-parallel --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process \
+            :shared:jvmTest :shared:compileKotlinIosSimulatorArm64 :androidApp:assembleRelease
+          test -s shared/build/classes/kotlin/iosSimulatorArm64/main/klib/shared/default/linkdata/module
+      - name: Launch the minified release on Android 17
+        run: tools/ci/check-apk.sh
+
+  ios:
+    name: iOS app and WidgetKit extension
+    needs: android
+    if: needs.android.outputs.ios == 'true' && !github.event.pull_request.draft
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Build the release for an Apple silicon simulator
+        working-directory: iosApp
+        run: |
+          sudo xcode-select -s "$(printf '%s\n' /Applications/Xcode_2*.app | sort -V | tail -1)"
+          xcodebuild build -quiet -project Mewnth.xcodeproj -scheme Mewnth -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            ARCHS=arm64 CODE_SIGN_IDENTITY=- ENABLE_TESTABILITY=NO
+          app=build/Build/Products/Release-iphonesimulator/Mewnth.app
+          test -x "$app/Mewnth"
+          test -x "$app/PlugIns/MewnthWidgets.appex/MewnthWidgets"
+          test -s "$app/compose-resources/composeResources/app.mewnth.resources/files/themes/doodle/theme.json"

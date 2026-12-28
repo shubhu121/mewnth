@@ -1,0 +1,127 @@
+name: Android release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Proposed vMAJOR.MINOR.PATCH on main (dry run only)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.ref }}
+
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' || github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      code: ${{ steps.check.outputs.code }}
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        name: Verify main, merged PR, CI, tag and version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: python3 tools/ci/check-release.py
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: github.event_name == 'workflow_dispatch'
+        name: Dry run with disposable signing, no upload
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0'
+          ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process :androidApp:assembleRelease
+          tools/ci/check-apk.sh "${{ steps.check.outputs.version }}" "${{ steps.check.outputs.code }}"
+
+  package:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: verify
+    environment: android-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Recheck refs after approval and install SDK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ref in refs/heads/main "$GITHUB_REF"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$ref" --jq .sha)" = "$(git rev-parse HEAD)"
+          done
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0'
+      - name: Build with the existing update key
+        env:
+          MEWNTH_KEYSTORE_BASE64: ${{ secrets.MEWNTH_KEYSTORE_BASE64 }}
+          MEWNTH_KEYSTORE_PASSWORD: ${{ secrets.MEWNTH_KEYSTORE_PASSWORD }}
+          MEWNTH_KEY_ALIAS: ${{ secrets.MEWNTH_KEY_ALIAS }}
+          MEWNTH_KEY_PASSWORD: ${{ secrets.MEWNTH_KEY_PASSWORD }}
+        run: tools/ci/sign-release.sh
+      - name: Verify the certificate and launch the exact signed APK
+        env:
+          MEWNTH_SIGNING_SHA256: ${{ vars.MEWNTH_SIGNING_SHA256 }}
+        run: tools/ci/check-apk.sh "${{ needs.verify.outputs.version }}" "${{ needs.verify.outputs.code }}"
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tested-apk-${{ github.run_attempt }}
+          path: |
+            dist/Mewnth-${{ needs.verify.outputs.version }}.apk
+            dist/Mewnth-${{ needs.verify.outputs.version }}.apk.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  draft:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [verify, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          merge-multiple: true
+      - name: Create a draft only, without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          CODE: ${{ needs.verify.outputs.code }}
+          COMMIT: ${{ needs.verify.outputs.sha }}
+        run: |
+          for ref in refs/heads/main "$GITHUB_REF"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$ref" --jq .sha)" = "$COMMIT"
+          done
+          apk="Mewnth-$VERSION.apk"
+          sha256sum --check "$apk.sha256"
+          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
+            --draft --verify-tag --title "Mewnth $VERSION" --generate-notes \
+            --notes "Android $VERSION (build $CODE) · $COMMIT. Launch-checked on Android 17. Not an in-place update for debug-signed previews. Verify with: sha256sum -c $apk.sha256"

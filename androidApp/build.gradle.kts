@@ -21,6 +21,21 @@ android {
         versionName = "0.1.3"
     }
 
+    val signingInputs = listOf("MEWNTH_KEYSTORE", "MEWNTH_KEYSTORE_PASSWORD", "MEWNTH_KEY_ALIAS", "MEWNTH_KEY_PASSWORD")
+    val signUpdate = providers.gradleProperty("signUpdate").map { it.toBooleanStrict() }.getOrElse(false)
+    val releaseKey = if (signUpdate || signingInputs.any { providers.environmentVariable(it).isPresent }) {
+        fun required(name: String) = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+            ?: error("Missing $name for Android release signing")
+        signingConfigs.create("update") {
+            storeFile = file(required("MEWNTH_KEYSTORE")).also { require(it.isFile) { "Missing release keystore file" } }
+            storePassword = required("MEWNTH_KEYSTORE_PASSWORD")
+            keyAlias = required("MEWNTH_KEY_ALIAS")
+            keyPassword = required("MEWNTH_KEY_PASSWORD")
+        }
+    } else {
+        signingConfigs.getByName("debug")
+    }
+
     androidResources {
         // The packs are already compressed, and stored files are read without unzipping.
         noCompress += listOf("webp", "ttf")
@@ -31,11 +46,12 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = releaseKey
         }
         // The release build plus a "Mewnth speed test" icon that measures start-up and month turns on the phone itself.
         create("measure") {
             initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
         }
     }
