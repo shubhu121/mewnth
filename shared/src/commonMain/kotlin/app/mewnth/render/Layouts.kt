@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.luminance
 import app.mewnth.theme.ArtFacts
 import app.mewnth.theme.MonthStyle
 
@@ -127,7 +126,7 @@ object StandLayout : MonthLayout {
         )
     }
 
-    override fun isLightAtTop(style: MonthStyle, art: ArtFacts): Boolean = style.backdrop.luminance() > 0.35f
+    override fun isLightAtTop(style: MonthStyle, art: ArtFacts): Boolean = suitsDarkIcons(style.backdrop)
 
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
         val card = geometry.paper

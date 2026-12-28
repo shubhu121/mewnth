@@ -1,14 +1,29 @@
 package app.mewnth
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.use
+import app.mewnth.render.contrast
+import app.mewnth.render.suitsDarkIcons
 import app.mewnth.ui.App
 import app.mewnth.ui.CalendarState
 import app.mewnth.ui.SystemBars
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SystemBarsTest {
+    @Test
+    fun navigationIconsStandOutOnEveryPaper() {
+        val themes = Mewnth(TestPlatform()).themes
+        for (id in themes.ids) themes.pack(id).months.forEachIndexed { month, style ->
+            val icon = if (suitsDarkIcons(style.paper)) Color(0x99000000).compositeOver(style.paper) else Color.White
+            val ratio = contrast(icon, style.paper)
+            assertTrue(ratio >= 3f, "$id ${month + 1}: $ratio")
+        }
+    }
+
     @Test
     fun barsFollowThePageAndTheTrayOverIt() {
         val app = Mewnth(TestPlatform())

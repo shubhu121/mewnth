@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
@@ -74,6 +73,7 @@ import app.mewnth.render.MonthScene
 import app.mewnth.render.PageRoom
 import app.mewnth.render.StickerOnDate
 import app.mewnth.render.layoutFor
+import app.mewnth.render.suitsDarkIcons
 import app.mewnth.resources.Res
 import app.mewnth.resources.go_to_today
 import app.mewnth.resources.new_event
@@ -122,7 +122,7 @@ fun App(
     val bars = SystemBars(
         lightAtTop = layoutFor(pack.layout).isLightAtTop(page, app.themes.artFacts(pack, facing)),
         // The sticker tray covers the foot of the page, and follows the phone's dark theme.
-        lightAtBottom = if (state.stickerTrayOpen) !dark else page.paper.luminance() > 0.35f,
+        lightAtBottom = if (state.stickerTrayOpen) !dark else suitsDarkIcons(page.paper),
     )
     LaunchedEffect(bars) { onSystemBars(bars) }
     val window = LocalWindowInfo.current.containerSize

@@ -21,6 +21,7 @@ import app.mewnth.render.Anchor
 import app.mewnth.render.GridMetrics
 import app.mewnth.render.MonthScene
 import app.mewnth.render.TypeCase
+import app.mewnth.render.contrast
 import app.mewnth.render.imageCrop
 import app.mewnth.render.imageFit
 import app.mewnth.render.letter
@@ -29,7 +30,6 @@ import app.mewnth.render.paintGrid
 import app.mewnth.render.paintSticker
 import app.mewnth.render.penRing
 import app.mewnth.theme.LayoutKind
-import app.mewnth.ui.contrast
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus

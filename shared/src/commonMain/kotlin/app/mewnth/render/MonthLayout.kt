@@ -5,7 +5,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.luminance
 import app.mewnth.theme.ArtFacts
 import app.mewnth.theme.LayoutKind
 import app.mewnth.theme.MonthStyle
@@ -48,7 +47,7 @@ interface MonthLayout {
     fun DrawScope.paintOverArt(scene: MonthScene, geometry: PageGeometry) = Unit
 
     /** Whether the page is light where the status bar sits on it. */
-    fun isLightAtTop(style: MonthStyle, art: ArtFacts): Boolean = style.paper.luminance() > 0.35f
+    fun isLightAtTop(style: MonthStyle, art: ArtFacts): Boolean = suitsDarkIcons(style.paper)
 }
 
 fun layoutFor(kind: LayoutKind): MonthLayout = when (kind) {
