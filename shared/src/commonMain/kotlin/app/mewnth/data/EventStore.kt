@@ -3,6 +3,7 @@ package app.mewnth.data
 import app.mewnth.db.MewnthDatabase
 import app.mewnth.model.CalendarEvent
 import app.mewnth.model.Repeat
+import app.mewnth.model.happens
 import app.mewnth.platform.Platform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -61,6 +62,10 @@ class EventStore(platform: Platform, scope: CoroutineScope) {
                 SeriesScope.ThisAndFuture -> {
                     endSeriesBefore(original, occurrence)
                     insert(event)
+                    if (event.repeat == original.repeat) {
+                        val later = original.skippedDates.filter { it >= occurrence }
+                        skipShifted(mewnthQueries.lastInsertedId().executeAsOne(), later, occurrence.daysUntil(event.startDate))
+                    }
                 }
                 SeriesScope.All -> {
                     val shift = occurrence.daysUntil(event.startDate)
@@ -72,7 +77,12 @@ class EventStore(platform: Platform, scope: CoroutineScope) {
                             endDate = start.plus(event.spanDays, DateTimeUnit.DAY),
                         ),
                     )
-                    if (shift != 0) shiftSkipped(original, shift)
+                    if (event.repeat != original.repeat) {
+                        mewnthQueries.deleteSkippedDates(original.id)
+                    } else if (shift != 0) {
+                        mewnthQueries.deleteSkippedDates(original.id)
+                        skipShifted(original.id, original.skippedDates, shift)
+                    }
                 }
             }
         }
@@ -81,7 +91,8 @@ class EventStore(platform: Platform, scope: CoroutineScope) {
     suspend fun delete(event: CalendarEvent, occurrence: LocalDate, scope: SeriesScope) = write {
         when {
             event.repeat == Repeat.None || scope == SeriesScope.All -> remove(event.id)
-            scope == SeriesScope.This -> skip(event.id, occurrence)
+            scope == SeriesScope.This ->
+                if (event.copy(skippedDates = event.skippedDates + occurrence).happens()) skip(event.id, occurrence) else remove(event.id)
             else -> endSeriesBefore(event, occurrence)
         }
     }
@@ -127,17 +138,13 @@ class EventStore(platform: Platform, scope: CoroutineScope) {
         mewnthQueries.skipDate(id, date.toEpochDays())
     }
 
-    private fun MewnthDatabase.shiftSkipped(event: CalendarEvent, days: Int) {
-        mewnthQueries.deleteSkippedDates(event.id)
-        event.skippedDates.forEach { skip(event.id, it.plus(days, DateTimeUnit.DAY)) }
-    }
+    /** Dates that were deleted or changed on their own stay that way when their series moves or is split. */
+    private fun MewnthDatabase.skipShifted(id: Long, dates: Collection<LocalDate>, days: Int) =
+        dates.forEach { skip(id, it.plus(days, DateTimeUnit.DAY)) }
 
     private fun MewnthDatabase.endSeriesBefore(event: CalendarEvent, date: LocalDate) {
-        if (date <= event.startDate) {
-            remove(event.id)
-        } else {
-            update(event.copy(repeatUntil = date.minus(1, DateTimeUnit.DAY)))
-        }
+        val ended = event.copy(repeatUntil = date.minus(1, DateTimeUnit.DAY))
+        if (ended.happens()) update(ended) else remove(event.id)
     }
 
     private fun MewnthDatabase.read(): CalendarContents {

@@ -24,7 +24,7 @@ class StickerDragTest {
         Locale.setDefault(Locale.UK)
         val app = Mewnth(TestPlatform())
         val state = CalendarState(app, fixedClock(LocalDate(2027, 1, 15)))
-        state.stickerTrayOpen = true
+        state.openStickerTray()
         val density = 1.75f
         val geometry = layoutFor(LayoutKind.Card).geometry(Size(720f, 1600f - 76 * density), rows = 5, monthNumber = 1, rightToLeft = false)
         // January 2027 starts on a Friday, so with Monday first the 12th is in the second column of the third row.

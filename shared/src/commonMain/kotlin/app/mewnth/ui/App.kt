@@ -81,7 +81,7 @@ fun App(state: CalendarState, onPictureShown: () -> Unit = {}) {
     val weekStart = settings.weekStart ?: locale.firstDayOfWeek
     val dark = isSystemInDarkTheme()
     val hitTester = remember { DayHitTester() }
-    val hand = remember { StickerHand() }
+    val hand = state.hand
 
     LaunchedEffect(state) { state.followMidnight() }
     LaunchedEffect(state, state.deck.anchor) { state.followDeviceCalendars(state.deck.month) }
@@ -121,7 +121,7 @@ fun App(state: CalendarState, onPictureShown: () -> Unit = {}) {
                 Dock(
                     today = locale.number(state.today.day),
                     onToday = { state.deck.request(state.today.yearMonth) },
-                    onStickers = { state.stickerTrayOpen = true },
+                    onStickers = state::openStickerTray,
                     onAdd = {
                         val date = state.today.takeIf { it.yearMonth == state.deck.month } ?: state.deck.month.firstDay
                         state.sheet = Sheet.Editor(date)
@@ -140,11 +140,8 @@ fun App(state: CalendarState, onPictureShown: () -> Unit = {}) {
                     themes = app.themes,
                     first = pack,
                     hand = hand,
-                    onDrop = { image, point -> hitTester.dayAt(point)?.let { stick(it, image) } },
-                    onClose = {
-                        hand.picked = null
-                        state.stickerTrayOpen = false
-                    },
+                    onDrop = { image, point -> if (state.stickerTrayOpen) hitTester.dayAt(point)?.let { stick(it, image) } },
+                    onClose = state::closeStickerTray,
                 )
             }
             StickerInHand(hand, app.themes)

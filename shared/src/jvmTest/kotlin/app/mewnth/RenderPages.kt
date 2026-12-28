@@ -39,7 +39,7 @@ class RenderPages {
         shot("sheet-editor", "peekaboo", january) { it.sheet = Sheet.Editor(LocalDate(2027, 1, 14)) }
         shot("sheet-themes", "riso", january) { it.sheet = Sheet.Themes }
         shot("sheet-settings", "meadow", january) { it.sheet = Sheet.Settings }
-        shot("stickers", "doodle", january) { it.stickerTrayOpen = true }
+        shot("stickers", "doodle", january) { it.openStickerTray() }
         shot("japanese", "peekaboo", january, Locale.JAPAN)
         shot("hindi", "pantry", january, Locale.forLanguageTag("hi-IN"))
         shot("german", "pantry", YearMonth(2027, 9), Locale.GERMANY)

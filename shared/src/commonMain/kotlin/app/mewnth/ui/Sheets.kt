@@ -27,7 +27,7 @@ fun Sheets(state: CalendarState, pack: ThemePack, locale: LocaleInfo) {
         val close: () -> Unit = {
             scope.launch { sheetState.hide() }.invokeOnCompletion { if (state.sheet == sheet) state.sheet = null }
         }
-        ModalBottomSheet(onDismissRequest = { state.sheet = null }, sheetState = sheetState) {
+        ModalBottomSheet(onDismissRequest = { if (state.sheet == sheet) state.sheet = null }, sheetState = sheetState) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
                 when (sheet) {
                     is Sheet.Day -> DaySheet(state, pack, locale, sheet.date)

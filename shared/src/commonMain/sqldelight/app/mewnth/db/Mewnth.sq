@@ -30,6 +30,9 @@ insertEvent:
 INSERT INTO event(title, note, start_day, start_minute, end_day, end_minute, repeat, repeat_until, reminder_minutes)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+lastInsertedId:
+SELECT last_insert_rowid();
+
 updateEvent:
 UPDATE event
 SET title = ?, note = ?, start_day = ?, start_minute = ?, end_day = ?, end_minute = ?, repeat = ?, repeat_until = ?, reminder_minutes = ?

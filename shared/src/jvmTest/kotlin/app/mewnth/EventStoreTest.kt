@@ -46,6 +46,44 @@ class EventStoreTest {
     }
 
     @Test
+    fun splittingASeriesKeepsDatesThatWereDeletedLater() = runBlocking {
+        app.events.save(weekly)
+        app.events.delete(stored().single(), LocalDate(2027, 1, 25), SeriesScope.This)
+        val day = LocalDate(2027, 1, 18)
+        app.events.save(weekly.copy(title = "Glazing", startDate = day, endDate = day), stored().single(), day, SeriesScope.ThisAndFuture)
+        assertEquals(listOf(4 to "Pottery", 11 to "Pottery", 18 to "Glazing"), titles())
+    }
+
+    @Test
+    fun splittingASeriesDoesNotDoubleADateThatWasChangedOnItsOwn() = runBlocking {
+        app.events.save(weekly)
+        val changed = LocalDate(2027, 1, 25)
+        app.events.save(weekly.copy(title = "Kiln", startDate = changed, endDate = changed), stored().single(), changed, SeriesScope.This)
+        val from = LocalDate(2027, 1, 18)
+        val moved = LocalDate(2027, 1, 19)
+        val series = stored().single { it.repeat == Repeat.Weekly }
+        app.events.save(weekly.copy(startDate = moved, endDate = moved), series, from, SeriesScope.ThisAndFuture)
+        assertEquals(listOf(4 to "Pottery", 11 to "Pottery", 19 to "Pottery", 25 to "Kiln"), titles())
+    }
+
+    @Test
+    fun turningASeriesIntoOneEventShowsItEvenIfItsFirstDateWasDeleted() = runBlocking {
+        app.events.save(weekly)
+        app.events.delete(stored().single(), first, SeriesScope.This)
+        val day = LocalDate(2027, 1, 18)
+        app.events.save(weekly.copy(startDate = day, endDate = day, repeat = Repeat.None), stored().single(), day, SeriesScope.All)
+        assertEquals(listOf(4 to "Pottery"), titles())
+    }
+
+    @Test
+    fun deletingEveryDateOfASeriesRemovesIt() = runBlocking {
+        app.events.save(weekly.copy(repeatUntil = LocalDate(2027, 1, 11)))
+        app.events.delete(stored().single(), LocalDate(2027, 1, 11), SeriesScope.This)
+        app.events.delete(stored().single(), first, SeriesScope.This)
+        assertEquals(emptyList(), stored())
+    }
+
+    @Test
     fun deletingAnEventAndASticker() = runBlocking {
         app.events.save(weekly)
         app.events.delete(stored().single(), LocalDate(2027, 1, 18), SeriesScope.ThisAndFuture)
