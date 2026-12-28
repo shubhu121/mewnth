@@ -66,9 +66,10 @@ jobs:
     needs: android
     if: needs.android.outputs.ios == 'true' && !github.event.pull_request.draft
     runs-on: macos-15-intel
-    timeout-minutes: 25
+    timeout-minutes: 70
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      SIMULATOR_FRAMEWORK: shared/build/bin/iosSimulatorArm64/releaseFramework/Shared.framework/Shared
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -89,16 +90,24 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphonesimulator --show-sdk-version
       - name: Compile and link the Kotlin/Native release framework
-        timeout-minutes: 16
+        timeout-minutes: 45
         run: |
           python3 tools/ci/build-progress.py ./gradlew --console=plain :shared:linkReleaseFrameworkIosSimulatorArm64
-          test -s shared/build/bin/iosSimulatorArm64/releaseFramework/Shared.framework/Shared
+          test -s "$SIMULATOR_FRAMEWORK"
       - name: Build the release for an Apple silicon simulator
         working-directory: iosApp
+        timeout-minutes: 45
         run: |
+          before=$(stat -f '%i:%z:%m' "../$SIMULATOR_FRAMEWORK")
           python3 ../tools/ci/build-progress.py xcodebuild build -project Mewnth.xcodeproj -scheme Mewnth -configuration Release \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             ARCHS=arm64 CODE_SIGN_IDENTITY=- ENABLE_TESTABILITY=NO
+          after=$(stat -f '%i:%z:%m' "../$SIMULATOR_FRAMEWORK")
+          if [[ "$before" == "$after" ]]; then
+            echo "Prelinked framework unchanged during Xcode build"
+          else
+            echo "Xcode build rewrote the prelinked framework"
+          fi
       - name: Verify the app, embedded WidgetKit extension and resources
         working-directory: iosApp
         run: |

@@ -58,9 +58,48 @@ def report(message):
     print(f"{time.monotonic() - started:.0f}s: {message}", flush=True)
 
 
+def cpu_times():
+    native = {"clang", "clang++", "ld", "ld64", "llc", "opt", "swiftc", "swift-frontend", "xcodebuild", "XCBBuildService"}
+    try:
+        lines = subprocess.check_output(
+            ["ps", "-A", "-o", "pid=,time=,comm="], stderr=subprocess.DEVNULL, text=True, errors="replace", timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    times = {}
+    for line in lines.splitlines():
+        columns = line.split(None, 2)
+        if len(columns) != 3:
+            continue
+        pid, elapsed, command = columns
+        name = os.path.basename(command)
+        if name not in native and name != "java":
+            continue
+        if not re.fullmatch(r"(?:\d+:){1,2}\d+(?:\.\d+)?", elapsed):
+            continue
+        seconds = 0.0
+        for part in elapsed.split(":"):
+            seconds = seconds * 60 + float(part)
+        times[pid, name] = seconds
+    return times
+
+
 def heartbeat():
+    previous = cpu_times()
     while not finished.wait(60):
-        report(f"Build still running; {shutil.disk_usage('.').free // 2**20} MiB free")
+        current = cpu_times()
+        activity = "CPU sample unavailable"
+        if current is not None and previous is not None:
+            jvm = native = 0.0
+            for key, seconds in current.items():
+                delta = max(0, seconds - previous.get(key, 0))
+                if key[1] == "java":
+                    jvm += delta
+                else:
+                    native += delta
+            activity = f"sampled CPU since last check: JVM +{jvm:.1f}s, native tools +{native:.1f}s"
+        report(f"{activity}; {shutil.disk_usage('.').free // 2**20} MiB free")
+        previous = current
 
 
 report("Starting build")
@@ -69,7 +108,9 @@ with subprocess.Popen(sys.argv[1:], stdout=subprocess.PIPE, stderr=subprocess.ST
     for line in build.stdout:
         phase = next((key for key in stages if line.startswith(key)), None)
         if phase:
-            report(stages.pop(phase))
+            suffix = line[len(phase):].strip()
+            result = f" ({suffix})" if suffix in ("UP-TO-DATE", "FROM-CACHE", "SKIPPED", "NO-SOURCE") else ""
+            report(stages.pop(phase) + result)
         failure = next((key for key in failures if key in line), None)
         if failure:
             report(failures.pop(failure))
