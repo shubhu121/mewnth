@@ -1,24 +1,27 @@
 # Mewnth
 
-An illustrated calendar for Android and iOS. Turn the page for a new scene each month, drag a sticker onto a date, or put your next few events on your home screen.
+An illustrated calendar for Android, iOS and Windows. Turn the page for a new scene each month, mark a date with a sticker, or plan your day with timed and all-day events.
 
 ![December calendars in Doodle, Meadow, Peekaboo, Pantry and Riso, from left to right](docs/images/android-0.2.3.webp)
 
 *Doodle, Meadow, Peekaboo, Pantry and Riso in the Android 0.2.3 emulator preview. The full-screen layout may differ from your checkout.*
 
-Choose from five themes with 60 monthly illustrations. Tap a day to add a timed, all-day or repeating event and set a reminder. The **Today**, **Coming up** and **Month** widgets can follow the app theme or use their own.
+Choose from five themes with 60 monthly illustrations. On mobile, you can also set up repeating events and reminders. The **Today**, **Coming up** and **Month** home screen widgets can follow the app theme or use their own.
 
 | Target | Source |
 | --- | --- |
 | Android 8.0+ (API 26) | [Android app and Glance widgets](androidApp/) |
 | iOS 17+ | [Swift host and WidgetKit extension](iosApp/) |
+| Windows 11 x64 | [Mewnth Desk](desktop/), a native Rust app built with GPUI |
 | Shared mobile code | [Kotlin Multiplatform, Compose UI and SQLDelight](shared/) |
 
-The [0.3.0 mobile preview](https://github.com/shubhu121/mewnth/pull/4) adds a daily timeline, month picker and year grid. **Mewnth Desk** is a separate native Rust + GPUI project in development for Windows x64. The Gradle JVM target runs mobile tests, not a desktop app.
+The [0.3.0 mobile preview](https://github.com/shubhu121/mewnth/pull/4) adds a daily timeline, month picker and year grid.
 
 ## Run from source
 
-Start with **JDK 21**. The Gradle wrapper downloads the build tools and dependencies on the first run. You can run the shared tests without a phone or an Android SDK.
+For **Mewnth Desk**, follow the [desktop build instructions](docs/desktop.md) for Windows or Linux development. The desktop app uses Cargo, not Gradle, and stores its calendar separately from your phone.
+
+For **Android and iOS**, start with **JDK 21**. The Gradle wrapper downloads the build tools and dependencies on the first run. You can run the shared tests without a phone or an Android SDK.
 
 ```sh
 git clone https://github.com/shubhu121/mewnth.git
