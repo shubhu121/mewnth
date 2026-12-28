@@ -65,7 +65,7 @@ jobs:
     name: ${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && 'No iOS build for metadata edit' || 'iOS app and WidgetKit extension' }}
     needs: android
     if: needs.android.outputs.ios == 'true' && !github.event.pull_request.draft
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
