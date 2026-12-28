@@ -65,8 +65,10 @@ jobs:
     name: ${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && 'No iOS build for metadata edit' || 'iOS app and WidgetKit extension' }}
     needs: android
     if: needs.android.outputs.ios == 'true' && !github.event.pull_request.draft
-    runs-on: macos-26-intel
+    runs-on: ${{ github.run_attempt > 1 && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -80,13 +82,26 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Check the simulator toolchain
+        timeout-minutes: 2
+        run: |
+          uname -m
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+      - name: Compile and link the Kotlin/Native release framework
+        timeout-minutes: 16
+        run: |
+          python3 tools/ci/build-progress.py ./gradlew --console=plain :shared:linkReleaseFrameworkIosSimulatorArm64
+          test -s shared/build/bin/iosSimulatorArm64/releaseFramework/Shared.framework/Shared
       - name: Build the release for an Apple silicon simulator
         working-directory: iosApp
         run: |
-          sudo xcode-select -s "$(printf '%s\n' /Applications/Xcode_2*.app | sort -V | tail -1)"
-          xcodebuild build -quiet -project Mewnth.xcodeproj -scheme Mewnth -configuration Release \
+          python3 ../tools/ci/build-progress.py xcodebuild build -project Mewnth.xcodeproj -scheme Mewnth -configuration Release \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
             ARCHS=arm64 CODE_SIGN_IDENTITY=- ENABLE_TESTABILITY=NO
+      - name: Verify the app, embedded WidgetKit extension and resources
+        working-directory: iosApp
+        run: |
           app=build/Build/Products/Release-iphonesimulator/Mewnth.app
           test -x "$app/Mewnth"
           test -x "$app/PlugIns/MewnthWidgets.appex/MewnthWidgets"
