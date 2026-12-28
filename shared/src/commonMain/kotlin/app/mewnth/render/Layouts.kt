@@ -131,6 +131,7 @@ object StandLayout : MonthLayout {
 
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
         val card = geometry.paper
+        drawRect(scene.style.backdrop)
         drawRect(scene.style.paper, card.topLeft, card.size)
         if (geometry.grid.top < card.top) {
             val left = geometry.title.left - geometry.title.width * 0.05f
@@ -165,7 +166,6 @@ object SplitLayout : MonthLayout {
         if (sideBySide) suitsDarkIcons(style.paper) else art.topLight > 0.55f
 
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
-        paintTornFibres(geometry.page.width)
         drawRect(scene.style.paper)
         paintPosterTitle(scene, geometry.title, type)
         paintGrid(scene, geometry.grid, type)

@@ -2,13 +2,10 @@ package app.mewnth.android
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import app.mewnth.ui.App
@@ -22,8 +19,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        // The default leaves a pale or dark sheet behind the navigation buttons on Android 8 and 9.
-        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
+        // Not the activity's enableEdgeToEdge, which puts its own icon colors back whenever the phone is turned, and
+        // leaves a pale or dark sheet behind the navigation buttons on Android 8 and 9.
+        WindowCompat.enableEdgeToEdge(window)
         (application as MewnthApplication).permissions.attach(this)
         state = CalendarState(mewnth)
         if (savedInstanceState == null) open(intent)

@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -52,7 +52,6 @@ import app.mewnth.resources.theme_in_use
 import app.mewnth.resources.theme_use
 import app.mewnth.resources.themes
 import app.mewnth.theme.ThemePack
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -60,20 +59,20 @@ fun ThemePicker(state: CalendarState, locale: LocaleInfo, onClose: () -> Unit) {
     val themes = state.app.themes
     val settings by state.app.settings.state.collectAsState()
     val contents by state.app.events.contents.collectAsState()
-    val scope = rememberCoroutineScope()
     val pager = rememberPagerState(themes.ids.indexOf(settings.themeId).coerceAtLeast(0)) { themes.ids.size }
     val month = state.deck.month
     val shown = themes.pack(themes.ids[pager.currentPage])
 
     val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
     val short = window.height < 560.dp
+    fun choose(pack: ThemePack) {
+        state.app.settings.setTheme(pack.id)
+        onClose()
+    }
     val use = @Composable { modifier: Modifier ->
         val inUse = shown.id == settings.themeId
         Button(
-            onClick = {
-                state.app.settings.setTheme(shown.id)
-                onClose()
-            },
+            onClick = { choose(shown) },
             enabled = !inUse,
             modifier = modifier.heightIn(min = 50.dp),
         ) {
@@ -96,7 +95,7 @@ fun ThemePicker(state: CalendarState, locale: LocaleInfo, onClose: () -> Unit) {
                 pack, scene, themes,
                 Modifier.fillMaxSize()
                     .clip(MaterialTheme.shapes.extraLarge)
-                    .clickable { scope.launch { pager.animateScrollToPage(index) } }
+                    .clickable(onClickLabel = stringResource(Res.string.theme_use, pack.name), role = Role.Button) { choose(pack) }
                     .semantics { contentDescription = pack.name },
             )
         }
