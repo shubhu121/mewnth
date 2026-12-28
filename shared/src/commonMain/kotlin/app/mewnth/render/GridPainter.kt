@@ -35,6 +35,9 @@ fun DrawScope.paintGrid(scene: MonthScene, metrics: GridMetrics, type: TypeCase)
         if (isWeekend && scene.layout == LayoutKind.Postcard && !isToday) {
             tile(rect.center, unit * 0.84f, scene.style.weekend.copy(alpha = 0.16f))
         }
+        if (date == scene.focus && !isToday) {
+            drawCircle(scene.style.todayFill.copy(alpha = 0.20f), unit * 0.45f, rect.center)
+        }
         if (isToday) todayMark(scene, rect.center, unit)
 
         val inkOnMark = isToday && scene.layout != LayoutKind.Card
@@ -54,7 +57,7 @@ fun DrawScope.paintGrid(scene: MonthScene, metrics: GridMetrics, type: TypeCase)
     }
     scene.stickers.forEach { (date, sticker) ->
         if (date.year == grid.month.year && date.month == grid.month.month) {
-            paintSticker(sticker, metrics.dayRect(grid, date), besideDate = date == scene.today)
+            paintSticker(sticker, metrics.dayRect(grid, date), besideDate = date == scene.today || date == scene.focus)
         }
     }
 }

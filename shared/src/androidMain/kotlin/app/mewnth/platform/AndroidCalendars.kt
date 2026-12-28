@@ -90,6 +90,7 @@ internal class AndroidCalendars(
             endDate = lastDay,
             endMinute = if (allDay) null else end.time.minuteOfDay,
             color = getInt(5),
+            deviceFinishDate = if (allDay) null else end.date,
         )
     }
 

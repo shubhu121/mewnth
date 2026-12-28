@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.core.view.WindowCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -25,7 +26,10 @@ class MainActivity : ComponentActivity() {
         (application as MewnthApplication).permissions.attach(this)
         state = CalendarState(mewnth)
         if (savedInstanceState == null) open(intent)
-        setContent { App(state, onPictureShown = ::reportFullyDrawn, onSystemBars = ::matchSystemBars) }
+        setContent {
+            BackHandler(enabled = state.handlesBack, onBack = state::back)
+            App(state, onPictureShown = ::reportFullyDrawn, onSystemBars = ::matchSystemBars)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -45,8 +49,7 @@ class MainActivity : ComponentActivity() {
 
     private fun open(intent: Intent) {
         val link = intent.data?.takeIf { it.scheme == "mewnth" && it.host == "day" } ?: return
-        val date = link.lastPathSegment?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        state.openDay(date ?: state.today)
+        state.openDayLink(link.lastPathSegment)
     }
 
     /** The page shows through both bars, so their icons follow the page and not the phone's dark theme. */

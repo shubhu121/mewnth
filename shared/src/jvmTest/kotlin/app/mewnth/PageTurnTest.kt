@@ -8,8 +8,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.LayoutDirection
 import app.mewnth.model.index
+import app.mewnth.model.yearMonth
 import app.mewnth.ui.App
 import app.mewnth.ui.CalendarState
+import app.mewnth.ui.CalendarView
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -97,6 +99,8 @@ class PageTurnTest {
         onRoot().performTouchInput { up() }
         repeat(90) { next() }
         assertTrue(!state.deck.isMoving, "still moving after $by")
+        assertEquals(CalendarView.Month, state.nav.view, "opened another view after $by")
+        assertEquals(state.deck.month, state.nav.focus.yearMonth)
         assertNull(state.sheet, "opened a day after $by")
         return frames
     }

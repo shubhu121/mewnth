@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -50,9 +51,12 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
@@ -67,6 +71,9 @@ import app.mewnth.render.TypeCase
 import app.mewnth.render.imageFit
 import app.mewnth.render.layoutFor
 import app.mewnth.render.PageRoom
+import app.mewnth.resources.Res
+import app.mewnth.resources.choose_month
+import app.mewnth.resources.show_year
 import app.mewnth.theme.ThemePack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -77,6 +84,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -93,7 +101,7 @@ class DeckState(initial: YearMonth) {
         private set
 
     val month: YearMonth get() = monthAt(anchor)
-    val isMoving: Boolean get() = position.isRunning || position.value != anchor.toFloat()
+    val isMoving: Boolean get() = requested != null || position.isRunning || position.value != anchor.toFloat()
 
     fun monthAt(page: Int): YearMonth = monthFromIndex(origin + page)
 
@@ -150,6 +158,9 @@ fun MonthDeck(
     themes: ThemeLibrary,
     sceneFor: @Composable (YearMonth) -> MonthScene,
     onDayClick: (LocalDate) -> Unit,
+    onMonthClick: () -> Unit,
+    onYearClick: () -> Unit,
+    onMonthTurn: (YearMonth) -> Unit,
     modifier: Modifier = Modifier,
     margins: PaddingValues = PaddingValues(),
     hitTester: DayHitTester? = null,
@@ -170,7 +181,7 @@ fun MonthDeck(
         }
     }
 
-    BoxWithConstraints(modifier) {
+    BoxWithConstraints(modifier, contentAlignment = AbsoluteAlignment.TopLeft) {
         val desk = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
@@ -194,6 +205,7 @@ fun MonthDeck(
         )
 
         val currentClick by rememberUpdatedState(onDayClick)
+        val currentTurn by rememberUpdatedState(onMonthTurn)
         // The page being read comes first: it opens the app alone, and its art is the first to load.
         var ready by remember { mutableIntStateOf(1) }
         LaunchedEffect(Unit) {
@@ -212,6 +224,8 @@ fun MonthDeck(
             }
         }
         val currentPage by rememberUpdatedState(pages.first())
+        val heading = rememberMonthHeading(currentPage.scene, currentPage.geometry, type, onMonthClick, onYearClick)
+        val currentHeading by rememberUpdatedState(heading)
         LaunchedEffect(Unit) {
             themes.image("${pack.id}/${currentPage.scene.style.art}", currentPage.geometry.art.width.roundToInt())
             withFrameNanos { }
@@ -226,11 +240,13 @@ fun MonthDeck(
                 .onGloballyPositioned { coordinates ->
                     hitTester?.dayAt = { root -> dayAt(root - coordinates.positionInRoot()) }
                 }
-                .pointerInput(desk, rightToLeft) {
-                    turnPages(state, scope, desk, rightToLeft)
+                .pointerInput(state, desk, rightToLeft) {
+                    turnPages(state, scope, desk, rightToLeft) { currentTurn }
                 }
-                .pointerInput(pack.id) {
-                    detectTapGestures { point -> if (!state.isMoving) dayAt(point)?.let(currentClick) }
+                .pointerInput(state, pack.id) {
+                    detectTapGestures { point ->
+                        if (!state.isMoving && !currentHeading.tap(point)) dayAt(point)?.let(currentClick)
+                    }
                 },
             content = {
                 for (page in pages) key(page.number) {
@@ -251,9 +267,15 @@ fun MonthDeck(
             delay(350)
             value = state.anchor
         }
-        if (settledPage == state.anchor) {
+        val moving by remember(state) { derivedStateOf { state.isMoving } }
+        if (settledPage == state.anchor && !moving) {
+            heading.Semantics(stringResource(Res.string.choose_month), stringResource(Res.string.show_year))
             DaySemantics(currentPage.scene, currentPage.geometry, currentClick) { step ->
-                scope.launch { state.settle(state.anchor + step) }
+                val finish = currentTurn
+                scope.launch {
+                    state.settle(state.anchor + step)
+                    finish(state.month)
+                }
             }
         }
     }
@@ -364,6 +386,8 @@ private fun DaySemantics(
         Spacer(
             Modifier.placePx(rect).semantics {
                 contentDescription = words.day(scene.locale.longDate(date), scene.marks[date] ?: 0, date == scene.today)
+                role = Role.Button
+                if (date == scene.focus) selected = true
                 onClick {
                     onDayClick(date)
                     true
@@ -382,6 +406,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.turnPage
     scope: CoroutineScope,
     desk: Size,
     rightToLeft: Boolean,
+    onStart: () -> (YearMonth) -> Unit,
 ) = coroutineScope {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
@@ -401,6 +426,7 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.turnPage
             }
         }
         fun pages(distance: Float): Float = (if (rightToLeft) distance else -distance) / (desk.width * 0.8f)
+        val finish = onStart()
         val from = state.position.value
         val home = from.roundToInt()
         // A busy phone can report half the swipe in its first move, so only the slop is taken off it.
@@ -417,6 +443,9 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.turnPage
         val speed = if (finished) pages(velocity.calculateVelocity().x) else 0f
         val projected = target() + speed * 0.18f
         val page = projected.roundToInt().coerceIn(home - 1, home + 1)
-        scope.launch { state.settle(page, speed.coerceIn(-9f, 9f)) }
+        scope.launch {
+            state.settle(page, speed.coerceIn(-9f, 9f))
+            finish(state.month)
+        }
     }
 }

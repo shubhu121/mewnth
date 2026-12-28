@@ -74,6 +74,7 @@ internal class IosCalendars : DeviceCalendars {
                 val begin = checkNotNull(event.startDate).toKotlinInstant()
                 val end = checkNotNull(event.endDate).toKotlinInstant()
                 val start = begin.toLocalDateTime(zone)
+                val finish = if (event.allDay) null else end.toLocalDateTime(zone)
                 val calendar = event.calendar
                 Occurrence(
                     source = Occurrence.Source.Device(calendar?.calendarIdentifier.orEmpty(), calendar?.title.orEmpty()),
@@ -82,8 +83,9 @@ internal class IosCalendars : DeviceCalendars {
                     startDate = start.date,
                     startMinute = if (event.allDay) null else start.time.minuteOfDay,
                     endDate = maxOf(begin, end - 1.seconds).toLocalDateTime(zone).date,
-                    endMinute = if (event.allDay) null else end.toLocalDateTime(zone).time.minuteOfDay,
+                    endMinute = finish?.time?.minuteOfDay,
                     color = calendar?.let { argb(it.CGColor) },
+                    deviceFinishDate = finish?.date,
                 )
             }.filter { it.startDate <= to && it.endDate >= from }
         }

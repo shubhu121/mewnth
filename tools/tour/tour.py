@@ -56,11 +56,13 @@ def nodes():
     return []
 
 
-def find(pattern, wait=12):
+def find(pattern, wait=12, *, description_only=False):
     end = time.time() + wait
     while time.time() < end:
         for node in nodes():
-            if re.fullmatch(pattern, node.get("text") or "") or re.fullmatch(pattern, node.get("content-desc") or ""):
+            if re.fullmatch(pattern, node.get("content-desc") or "") or (
+                not description_only and re.fullmatch(pattern, node.get("text") or "")
+            ):
                 left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
                 return (left + right) // 2, (top + bottom) // 2
         time.sleep(0.7)
@@ -143,7 +145,7 @@ def launch():
 def update_keeps_events():
     reinstall()
     open_app(f"mewnth://day/{today}")
-    find("Dentist", wait=30)
+    find("Dentist, .+", wait=30)
     shot("app-day-after-update")
     shell("input keyevent KEYCODE_BACK")
 
@@ -168,8 +170,35 @@ def write_events():
         tap("Save")
         time.sleep(1)
     open_app(f"mewnth://day/{today}")
+    find("Dentist, .+")
+    find("Lunch with Mia, .+")
     shot("app-day")
     shell("input keyevent KEYCODE_BACK")
+
+
+def calendar_views():
+    tap(today.strftime("%B"))
+    find("Close")
+    shot("app-month-chooser")
+    tap("Close")
+    tap(str(today.year))
+    find(f"February {today.year}")
+    shot("app-year")
+    tap(f"February {today.year}")
+    date = r"(?=.*\bFebruary\b)(?=.*\b14\b).*"
+    tap(date)
+    find("Stickers, " + date)
+    shot("app-february-14")
+    shell("input keyevent KEYCODE_BACK")
+    find("February")
+    find(date)
+    shot("app-february")
+    shell("input keyevent KEYCODE_BACK")
+    find(f"February {today.year}")
+    shell("input keyevent KEYCODE_BACK")
+    find("February")
+    tap("Go to today")
+    find(today.strftime("%B"))
 
 
 def stickers():
@@ -203,8 +232,11 @@ def choose_theme(name):
     for direction in (0.2, 0.8):
         for _ in range(5):
             try:
-                tap(f"Use {name}", wait=2)
+                find(f"Use {name}", wait=2)
+                x, y = find(name, description_only=True)
+                shell(f"input tap {x} {y}")
                 time.sleep(2)
+                find("New event")
                 return
             except LookupError:
                 pass
@@ -224,10 +256,13 @@ def phone_calendar():
     )
     rows = shell("content query --uri content://com.android.calendar/calendars --projection _id:name")
     calendar = re.findall(r"_id=(\d+), name=Family", rows)[-1]
-    start = int(datetime.datetime.combine(today, datetime.time(18), datetime.timezone.utc).timestamp() * 1000)
+    hour = int(shell("date +%H"))
+    start = int(shell("date +%s")) // 3600 * 3_600_000
+    if hour >= 22:
+        start -= (hour - 21) * 3_600_000
     shell(
         f"content insert --uri content://com.android.calendar/events --bind calendar_id:i:{calendar} --bind title:s:Movie-night "
-        f"--bind dtstart:l:{start} --bind dtend:l:{start + 7_200_000} --bind eventTimezone:s:UTC"
+        f"--bind dtstart:l:{start} --bind dtend:l:{start + 3_600_000} --bind eventTimezone:s:UTC"
     )
     tap("Settings")
     tap("Calendars on this phone")
@@ -237,8 +272,11 @@ def phone_calendar():
     shot("app-settings")
     shell("input keyevent KEYCODE_BACK")
     open_app(f"mewnth://day/{today}")
-    find("Movie-night")
+    find("Movie-night, .*Family.*")
     shot("app-day-with-phone-calendar")
+    tap("Movie-night, .*Family.*")
+    find("Family")
+    tap("Close")
     shell("input keyevent KEYCODE_BACK")
 
 
@@ -367,7 +405,7 @@ def report():
 
 shell("settings put global hide_error_dialogs 1")
 shell("logcat -G 16M")
-actions = [launch, write_events, stickers, update_keeps_events, turn_pages, phone_calendar, place_widgets, every_theme, tap_widget_day, midnight, report]
+actions = [launch, write_events, calendar_views, stickers, update_keeps_events, turn_pages, phone_calendar, place_widgets, every_theme, tap_widget_day, midnight, report]
 if "TestResultsActivity" in shell(f"dumpsys package {PACKAGE}"):
     actions.insert(1, speed_test)
 for action in actions:

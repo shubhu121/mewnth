@@ -40,7 +40,7 @@ class WidgetSource(private val app: Mewnth) {
                 },
             ),
             today = today,
-            upcoming = occurrences.filter { it.endDate >= today }.sortedWith(Occurrence.dayOrder).take(MaxUpcoming),
+            upcoming = occurrences.filter { it.lastOccupiedDate >= today }.sortedWith(Occurrence.dayOrder).take(MaxUpcoming),
             tomorrow = getString(Res.string.tomorrow),
             allDay = getString(Res.string.all_day),
             nothing = getString(Res.string.day_empty),
