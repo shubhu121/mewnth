@@ -1,0 +1,146 @@
+{
+  "id": "peekaboo",
+  "name": "Peekaboo",
+  "tagline": "Three cats. One tiny stage.",
+  "layout": "stand",
+  "fonts": {
+    "title": "fonts/fredoka610.ttf",
+    "grid": "fonts/nunito740.ttf"
+  },
+  "months": [
+    {
+      "art": "months/01.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#B83823",
+      "weekend": "#B83823",
+      "todayFill": "#B83823",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#FFCFAD"
+    },
+    {
+      "art": "months/02.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#B52164",
+      "weekend": "#B52164",
+      "todayFill": "#B52164",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#FFBDD3"
+    },
+    {
+      "art": "months/03.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#A13633",
+      "weekend": "#A13633",
+      "todayFill": "#A13633",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#F7D894"
+    },
+    {
+      "art": "months/04.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#286448",
+      "weekend": "#286448",
+      "todayFill": "#286448",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#C2E4BD"
+    },
+    {
+      "art": "months/05.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#A3430A",
+      "weekend": "#A3430A",
+      "todayFill": "#A3430A",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#F6DB98"
+    },
+    {
+      "art": "months/06.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#275EB4",
+      "weekend": "#275EB4",
+      "todayFill": "#275EB4",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#B4D8F3"
+    },
+    {
+      "art": "months/07.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#6843A3",
+      "weekend": "#6843A3",
+      "todayFill": "#6843A3",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#CBEDDF"
+    },
+    {
+      "art": "months/08.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#AF3441",
+      "weekend": "#AF3441",
+      "todayFill": "#AF3441",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#FDCDC4"
+    },
+    {
+      "art": "months/09.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#595393",
+      "weekend": "#595393",
+      "todayFill": "#595393",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#D6CFEB"
+    },
+    {
+      "art": "months/10.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#44387C",
+      "weekend": "#44387C",
+      "todayFill": "#44387C",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#B7A7D7"
+    },
+    {
+      "art": "months/11.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#9A3B1D",
+      "weekend": "#9A3B1D",
+      "todayFill": "#9A3B1D",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#FFD7A0"
+    },
+    {
+      "art": "months/12.webp",
+      "paper": "#FFFCF7",
+      "ink": "#251B37",
+      "accent": "#315C48",
+      "weekend": "#315C48",
+      "todayFill": "#315C48",
+      "todayInk": "#FFFCF5",
+      "backdrop": "#9BDBCA"
+    }
+  ],
+  "stickers": [
+    "stickers/chilli.webp",
+    "stickers/comet.webp",
+    "stickers/puff.webp",
+    "stickers/mango.webp",
+    "stickers/snail.webp",
+    "stickers/party.webp",
+    "stickers/blossom.webp",
+    "stickers/heart.webp",
+    "stickers/splash.webp",
+    "stickers/pencil.webp",
+    "stickers/wink.webp",
+    "stickers/dream.webp"
+  ]
+}

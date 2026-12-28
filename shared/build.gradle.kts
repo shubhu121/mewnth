@@ -22,7 +22,7 @@ kotlin {
         compilerOptions { jvmTarget = JvmTarget.JVM_17 }
     }
 
-    androidLibrary {
+    android {
         namespace = "app.mewnth.shared"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
@@ -48,7 +48,6 @@ kotlin {
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
-            implementation(libs.sqldelight.coroutines)
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
@@ -58,15 +57,14 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.sqldelight.native)
         }
-        jvmMain.dependencies {
-            implementation(libs.sqldelight.sqlite)
-        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
+            implementation(libs.compose.ui.test)
+            implementation(libs.sqldelight.sqlite)
         }
     }
 }

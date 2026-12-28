@@ -1,0 +1,81 @@
+name: iOS tour
+
+# macOS minutes count ten times. Run by hand, or by pushing to tour/ios.
+on:
+  workflow_dispatch:
+  push:
+    branches: [tour/ios]
+
+permissions:
+  contents: read
+
+jobs:
+  tour:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Choose Xcode and a phone
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_2*.app | sort -V | tail -1)"
+          xcodebuild -version
+          phone=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          runtimes = json.load(sys.stdin)['devices']
+          newest = max((r for r in runtimes if 'iOS' in r and any(d['name'].startswith('iPhone') for d in runtimes[r])), key=lambda r: [int(x) for x in r.split('iOS-')[1].split('-')])
+          phones = [d for d in runtimes[newest] if d['name'].startswith('iPhone')]
+          best = next((d for d in phones if 'Pro' in d['name'] and 'Max' not in d['name']), phones[0])
+          print(best['udid'])
+          print(newest, best['name'], file=sys.stderr)
+          ")
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl boot "$phone"
+      - name: Build
+        working-directory: iosApp
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Mewnth.xcodeproj -scheme Mewnth -configuration Release \
+            -destination "id=$PHONE" -derivedDataPath build CODE_SIGN_IDENTITY=- ENABLE_TESTABILITY=NO \
+            > build.log 2>&1 || { grep -E 'error|e: |FAILED|warning: .*Mewnth' build.log | sort -u | head -80; tail -25 build.log; exit 1; }
+      - name: Tour
+        working-directory: iosApp
+        run: |
+          xcrun simctl io "$PHONE" recordVideo --codec h264 tour.mp4 &
+          recorder=$!
+          xcodebuild test-without-building -project Mewnth.xcodeproj -scheme Mewnth -configuration Release \
+            -destination "id=$PHONE" -derivedDataPath build -resultBundlePath tour.xcresult > test.log 2>&1 || true
+          kill -INT $recorder && wait $recorder || true
+          grep -E 'Test Case|error:' test.log || tail -40 test.log
+          xcrun xcresulttool export attachments --path tour.xcresult --output-path tour
+          python3 - <<'PY'
+          import json, pathlib
+          folder = pathlib.Path('tour')
+          for test in json.loads((folder / 'manifest.json').read_text()):
+              for item in test['attachments']:
+                  source = folder / item['exportedFileName']
+                  name = item['suggestedHumanReadableName'].split('_')[0]
+                  source.rename(folder / f'{name}{source.suffix}')
+          PY
+          mv tour.mp4 tour/
+          (cd build/Build/Products/Release-iphonesimulator && zip -qry "$OLDPWD/tour/Mewnth-simulator.app.zip" Mewnth.app)
+          xcrun simctl spawn "$PHONE" log show --last 20m --predicate 'process CONTAINS "Mewnth"' --style compact 2>/dev/null | tail -400 > tour/log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-tour
+          path: |
+            iosApp/tour
+            iosApp/build.log
+            iosApp/test.log

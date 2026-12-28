@@ -17,8 +17,13 @@ android {
         applicationId = "app.mewnth"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 4
+        versionName = "0.1.3"
+    }
+
+    androidResources {
+        // The packs are already compressed, and stored files are read without unzipping.
+        noCompress += listOf("webp", "ttf")
     }
 
     buildTypes {
@@ -27,6 +32,11 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
+        }
+        // The release build plus a "Mewnth speed test" icon that measures start-up and month turns on the phone itself.
+        create("measure") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
         }
     }
 
@@ -51,4 +61,6 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.androidx.work)
+    implementation(libs.compose.ui)
 }

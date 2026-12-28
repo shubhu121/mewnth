@@ -1,0 +1,442 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		4D45574E5448000000000001 /* MewnthWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4D45574E5448000000000003 /* MewnthWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4D45574E5448000000000004 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4D45574E5448000000000010 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4D45574E5448000000000012;
+			remoteInfo = MewnthWidgets;
+		};
+		4D45574E5448000000000028 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4D45574E5448000000000010 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4D45574E5448000000000011;
+			remoteInfo = Mewnth;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4D45574E5448000000000005 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				4D45574E5448000000000001 /* MewnthWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		4D45574E5448000000000002 /* Mewnth.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Mewnth.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4D45574E5448000000000003 /* MewnthWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MewnthWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4D45574E5448000000000029 /* MewnthUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MewnthUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		4D45574E5448000000000006 /* Mewnth */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Mewnth; sourceTree = "<group>"; };
+		4D45574E5448000000000007 /* MewnthWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = MewnthWidgets; sourceTree = "<group>"; };
+		4D45574E5448000000000008 /* SharedSwift */ = {isa = PBXFileSystemSynchronizedRootGroup; path = SharedSwift; sourceTree = "<group>"; };
+		4D45574E544800000000002A /* MewnthUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = MewnthUITests; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4D45574E5448000000000009 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4D45574E544800000000000A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4D45574E544800000000002B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4D45574E544800000000000B = {
+			isa = PBXGroup;
+			children = (
+				4D45574E5448000000000006 /* Mewnth */,
+				4D45574E5448000000000007 /* MewnthWidgets */,
+				4D45574E5448000000000008 /* SharedSwift */,
+				4D45574E544800000000002A /* MewnthUITests */,
+				4D45574E544800000000000C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		4D45574E544800000000000C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4D45574E5448000000000002 /* Mewnth.app */,
+				4D45574E5448000000000003 /* MewnthWidgets.appex */,
+				4D45574E5448000000000029 /* MewnthUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4D45574E5448000000000011 /* Mewnth */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D45574E544800000000001E /* Build configuration list for PBXNativeTarget "Mewnth" */;
+			buildPhases = (
+				4D45574E544800000000000D /* Build shared Kotlin framework */,
+				4D45574E544800000000000E /* Sources */,
+				4D45574E5448000000000009 /* Frameworks */,
+				4D45574E5448000000000013 /* Resources */,
+				4D45574E5448000000000005 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4D45574E544800000000000F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4D45574E5448000000000006 /* Mewnth */,
+				4D45574E5448000000000008 /* SharedSwift */,
+			);
+			name = Mewnth;
+			productName = Mewnth;
+			productReference = 4D45574E5448000000000002 /* Mewnth.app */;
+			productType = "com.apple.product-type.application";
+		};
+		4D45574E5448000000000012 /* MewnthWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D45574E544800000000001F /* Build configuration list for PBXNativeTarget "MewnthWidgets" */;
+			buildPhases = (
+				4D45574E5448000000000014 /* Sources */,
+				4D45574E544800000000000A /* Frameworks */,
+				4D45574E5448000000000015 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4D45574E5448000000000007 /* MewnthWidgets */,
+				4D45574E5448000000000008 /* SharedSwift */,
+			);
+			name = MewnthWidgets;
+			productName = MewnthWidgets;
+			productReference = 4D45574E5448000000000003 /* MewnthWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		4D45574E544800000000002C /* MewnthUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D45574E5448000000000032 /* Build configuration list for PBXNativeTarget "MewnthUITests" */;
+			buildPhases = (
+				4D45574E544800000000002D /* Sources */,
+				4D45574E544800000000002B /* Frameworks */,
+				4D45574E544800000000002E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4D45574E544800000000002F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4D45574E544800000000002A /* MewnthUITests */,
+			);
+			name = MewnthUITests;
+			productName = MewnthUITests;
+			productReference = 4D45574E5448000000000029 /* MewnthUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4D45574E5448000000000010 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					4D45574E544800000000002C = {
+						TestTargetID = 4D45574E5448000000000011;
+					};
+				};
+			};
+			buildConfigurationList = 4D45574E5448000000000020 /* Build configuration list for PBXProject "Mewnth" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 4D45574E544800000000000B;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 4D45574E544800000000000C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4D45574E5448000000000011 /* Mewnth */,
+				4D45574E5448000000000012 /* MewnthWidgets */,
+				4D45574E544800000000002C /* MewnthUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4D45574E5448000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4D45574E5448000000000015 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4D45574E544800000000002E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		4D45574E544800000000000D /* Build shared Kotlin framework */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			name = "Build shared Kotlin framework";
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "cd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4D45574E544800000000000E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4D45574E5448000000000014 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4D45574E544800000000002D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		4D45574E544800000000000F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4D45574E5448000000000012 /* MewnthWidgets */;
+			targetProxy = 4D45574E5448000000000004 /* PBXContainerItemProxy */;
+		};
+		4D45574E544800000000002F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4D45574E5448000000000011 /* Mewnth */;
+			targetProxy = 4D45574E5448000000000028 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		4D45574E5448000000000016 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		4D45574E5448000000000017 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		4D45574E5448000000000018 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Mewnth.entitlements;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_FILE = "Mewnth-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				OTHER_LDFLAGS = "$(inherited) -framework Shared -lsqlite3";
+				PRODUCT_BUNDLE_IDENTIFIER = app.mewnth;
+				PRODUCT_NAME = Mewnth;
+			};
+			name = Debug;
+		};
+		4D45574E5448000000000019 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Mewnth.entitlements;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				INFOPLIST_FILE = "Mewnth-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				OTHER_LDFLAGS = "$(inherited) -framework Shared -lsqlite3";
+				PRODUCT_BUNDLE_IDENTIFIER = app.mewnth;
+				PRODUCT_NAME = Mewnth;
+			};
+			name = Release;
+		};
+		4D45574E544800000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MewnthWidgets.entitlements;
+				INFOPLIST_FILE = "MewnthWidgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = app.mewnth.widgets;
+				PRODUCT_NAME = MewnthWidgets;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		4D45574E544800000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = MewnthWidgets.entitlements;
+				INFOPLIST_FILE = "MewnthWidgets-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = app.mewnth.widgets;
+				PRODUCT_NAME = MewnthWidgets;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		4D45574E5448000000000030 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = app.mewnth.uitests;
+				PRODUCT_NAME = MewnthUITests;
+				TEST_TARGET_NAME = Mewnth;
+			};
+			name = Debug;
+		};
+		4D45574E5448000000000031 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = app.mewnth.uitests;
+				PRODUCT_NAME = MewnthUITests;
+				TEST_TARGET_NAME = Mewnth;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4D45574E544800000000001E /* Build configuration list for PBXNativeTarget "Mewnth" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4D45574E5448000000000018 /* Debug */,
+				4D45574E5448000000000019 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4D45574E544800000000001F /* Build configuration list for PBXNativeTarget "MewnthWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4D45574E544800000000001A /* Debug */,
+				4D45574E544800000000001B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4D45574E5448000000000020 /* Build configuration list for PBXProject "Mewnth" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4D45574E5448000000000016 /* Debug */,
+				4D45574E5448000000000017 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4D45574E5448000000000032 /* Build configuration list for PBXNativeTarget "MewnthUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4D45574E5448000000000030 /* Debug */,
+				4D45574E5448000000000031 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 4D45574E5448000000000010 /* Project object */;
+}

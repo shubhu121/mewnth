@@ -1,0 +1,61 @@
+CREATE TABLE event (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    title TEXT NOT NULL,
+    note TEXT NOT NULL,
+    start_day INTEGER NOT NULL,
+    start_minute INTEGER,
+    end_day INTEGER NOT NULL,
+    end_minute INTEGER,
+    repeat TEXT NOT NULL,
+    repeat_until INTEGER,
+    reminder_minutes INTEGER,
+    repeat_day INTEGER
+);
+
+CREATE TABLE skipped_date (
+    event_id INTEGER NOT NULL,
+    day INTEGER NOT NULL,
+    PRIMARY KEY (event_id, day)
+);
+
+CREATE TABLE sticker (
+    day INTEGER PRIMARY KEY NOT NULL,
+    image TEXT NOT NULL,
+    tilt REAL NOT NULL
+);
+
+events:
+SELECT * FROM event ORDER BY start_day, start_minute;
+
+insertEvent:
+INSERT INTO event(title, note, start_day, start_minute, end_day, end_minute, repeat, repeat_until, reminder_minutes, repeat_day)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+lastInsertedId:
+SELECT last_insert_rowid();
+
+updateEvent:
+UPDATE event
+SET title = ?, note = ?, start_day = ?, start_minute = ?, end_day = ?, end_minute = ?, repeat = ?, repeat_until = ?, reminder_minutes = ?, repeat_day = ?
+WHERE id = ?;
+
+deleteEvent:
+DELETE FROM event WHERE id = ?;
+
+skippedDates:
+SELECT * FROM skipped_date;
+
+skipDate:
+INSERT OR IGNORE INTO skipped_date(event_id, day) VALUES (?, ?);
+
+deleteSkippedDates:
+DELETE FROM skipped_date WHERE event_id = ?;
+
+stickers:
+SELECT * FROM sticker;
+
+putSticker:
+INSERT OR REPLACE INTO sticker(day, image, tilt) VALUES (?, ?, ?);
+
+deleteSticker:
+DELETE FROM sticker WHERE day = ?;

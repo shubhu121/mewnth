@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".TestResultsActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true"
+            android:label="Mewnth speed test"
+            android:process=":results"
+            android:theme="@style/Theme.Mewnth">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".PinWidgetActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Mewnth" />
+        <provider
+            android:name=".PerformanceProbe"
+            android:authorities="app.mewnth.performance"
+            android:exported="false" />
+    </application>
+</manifest>
