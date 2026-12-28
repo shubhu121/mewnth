@@ -10,14 +10,16 @@ import app.mewnth.theme.ArtFacts
 import app.mewnth.theme.LayoutKind
 import app.mewnth.theme.MonthStyle
 
-/** The window a page fills, and the part of it that is clear of the system bars and the toolbar. */
+/**
+ * The window a page fills, and the part of it that is clear of the system bars and the toolbar. A page that is
+ * [sideBySide] has its art on the left, and its dates on the right with the toolbar below them.
+ */
 @Immutable
-data class PageRoom(val page: Size, val clear: Rect) {
-    /** Wide windows put the art on one side, and the dates with the toolbar on the other. */
-    val isSideBySide: Boolean get() = isSideBySide(page)
-
+data class PageRoom(val page: Size, val clear: Rect, val sideBySide: Boolean) {
     companion object {
-        fun isSideBySide(page: Size): Boolean = page.height < page.width * 1.1f
+        /** Wide windows are split, as long as half of one is at least [leastHalf] wide. */
+        fun splits(page: Size, leastHalf: Float = 0f): Boolean =
+            page.height < page.width * 1.1f && page.width / 2 >= leastHalf
     }
 }
 

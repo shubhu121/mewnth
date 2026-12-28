@@ -156,7 +156,7 @@ fun ThemePreview(pack: ThemePack, scene: MonthScene, themes: ThemeLibrary, modif
         val geometry = remember(layout, desk, scene.grid.rows, scene.monthNumber, scene.art) {
             val edge = desk.width * 0.035f
             val clear = Rect(0f, edge, desk.width, desk.height - edge)
-            layout.geometry(PageRoom(desk, clear), scene.grid.rows, scene.monthNumber, rightToLeft, scene.art)
+            layout.geometry(PageRoom(desk, clear, PageRoom.splits(desk)), scene.grid.rows, scene.monthNumber, rightToLeft, scene.art)
         }
         Box(Modifier.fillMaxSize().background(scene.style.backdrop)) {
             PageFace(scene, geometry, layout, type, pack, themes)

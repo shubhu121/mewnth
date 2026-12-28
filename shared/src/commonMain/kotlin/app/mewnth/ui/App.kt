@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -120,13 +121,15 @@ fun App(
     val page = pack.style(facing)
     val bars = SystemBars(
         lightAtTop = layoutFor(pack.layout).isLightAtTop(page, app.themes.artFacts(pack, facing)),
-        lightAtBottom = page.paper.luminance() > 0.35f,
+        // The sticker tray covers the foot of the page, and follows the phone's dark theme.
+        lightAtBottom = if (state.stickerTrayOpen) !dark else page.paper.luminance() > 0.35f,
     )
     LaunchedEffect(bars) { onSystemBars(bars) }
     val window = LocalWindowInfo.current.containerSize
-    val foot = if (PageRoom.isSideBySide(window.toSize())) Modifier.fillMaxWidth(0.5f) else Modifier.fillMaxWidth()
-    var trayHeight by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
+    val sideBySide = PageRoom.splits(window.toSize(), with(density) { LeastToolbarWidth.toPx() })
+    val foot = Modifier.fillMaxWidth(if (sideBySide) 0.5f else 1f)
+    var trayHeight by remember { mutableStateOf(0.dp) }
     val belowPage by animateDpAsState(
         if (state.stickerTrayOpen) trayHeight else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + ToolbarHeight,
     )
@@ -151,7 +154,7 @@ fun App(
             )
             AnimatedVisibility(
                 visible = !state.stickerTrayOpen,
-                modifier = Modifier.align(Alignment.BottomEnd).then(foot),
+                modifier = Modifier.align(AbsoluteAlignment.BottomRight).then(foot),
                 enter = slideInVertically { it },
                 exit = slideOutVertically { it },
             ) {
@@ -170,7 +173,7 @@ fun App(
             }
             AnimatedVisibility(
                 visible = state.stickerTrayOpen,
-                modifier = Modifier.align(Alignment.BottomEnd).then(foot),
+                modifier = Modifier.align(AbsoluteAlignment.BottomRight).then(foot),
                 enter = slideInVertically { it },
                 exit = slideOutVertically { it },
             ) {
@@ -238,6 +241,9 @@ data class SystemBars(val lightAtTop: Boolean, val lightAtBottom: Boolean)
 
 private val ToolbarHeight = 60.dp
 
+/** Five full-size buttons and the margins beside them. */
+val LeastToolbarWidth = 290.dp
+
 const val StickerPixels = 320
 
 /** Printed on the foot of the page, in the page's own ink. */
@@ -256,7 +262,7 @@ private fun Toolbar(
     val onFill by animateColorAsState(page.todayInk)
     Row(
         Modifier.navigationBarsPadding()
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End))
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
             .wrapContentWidth()
             .widthIn(max = 520.dp)
             .fillMaxWidth()
@@ -265,15 +271,17 @@ private fun Toolbar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ToolbarButton(Icons.Page, stringResource(Res.string.go_to_today), onToday, ink) {
+        // Each may use a fifth of the width, so in a very narrow window they shrink and none is pushed out.
+        val fifth = Modifier.weight(1f, fill = false)
+        ToolbarButton(Icons.Page, stringResource(Res.string.go_to_today), onToday, ink, fifth) {
             // Part of the icon, so it keeps the icon's size when the phone's text is larger.
             val size = with(LocalDensity.current) { 11.dp.toSp() }
             Text(today, Modifier.padding(top = 3.dp), color = ink, style = MaterialTheme.typography.labelSmall.copy(fontSize = size, lineHeight = size))
         }
-        ToolbarButton(Icons.Sticker, stringResource(Res.string.stickers), onStickers, ink)
-        ToolbarButton(Icons.Add, stringResource(Res.string.new_event), onAdd, onFill, fill)
-        ToolbarButton(Icons.Themes, stringResource(Res.string.themes), onThemes, ink)
-        ToolbarButton(Icons.Settings, stringResource(Res.string.settings), onSettings, ink)
+        ToolbarButton(Icons.Sticker, stringResource(Res.string.stickers), onStickers, ink, fifth)
+        ToolbarButton(Icons.Add, stringResource(Res.string.new_event), onAdd, onFill, fifth, fill)
+        ToolbarButton(Icons.Themes, stringResource(Res.string.themes), onThemes, ink, fifth)
+        ToolbarButton(Icons.Settings, stringResource(Res.string.settings), onSettings, ink, fifth)
     }
 }
 
@@ -283,11 +291,12 @@ private fun ToolbarButton(
     label: String,
     onClick: () -> Unit,
     tint: Color,
+    modifier: Modifier,
     fill: Color = Color.Transparent,
     inside: @Composable () -> Unit = {},
 ) {
     Box(
-        Modifier.size(50.dp)
+        modifier.size(50.dp)
             .clip(CircleShape)
             .background(fill)
             .clickable(role = Role.Button, onClick = onClick)

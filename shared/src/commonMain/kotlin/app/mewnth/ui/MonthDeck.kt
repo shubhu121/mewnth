@@ -187,7 +187,9 @@ fun MonthDeck(
                 desk.height - margins.calculateBottomPadding().toPx(),
             )
         }
-        val room = PageRoom(desk, clear)
+        // While a window is being resized it can be too small to hold a page at all.
+        if (clear.width < 1f || clear.height < 1f) return@BoxWithConstraints
+        val room = PageRoom(desk, clear, PageRoom.splits(desk, with(density) { LeastToolbarWidth.toPx() }))
 
         // Only seen while a page is off the pile, and above the card of a stand.
         Spacer(

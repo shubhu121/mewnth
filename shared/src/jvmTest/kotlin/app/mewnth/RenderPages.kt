@@ -48,6 +48,7 @@ class RenderPages {
         shot("sheet-settings", "meadow", january) { it.sheet = Sheet.Settings }
         for (theme in listOf("doodle", "meadow", "peekaboo", "riso", "pantry")) {
             shot("tray-$theme", theme, YearMonth(2027, 5)) { it.openStickerTray() }
+            shot("tray-split-$theme", theme, YearMonth(2027, 5), screen = Screen.All.first { it.name == "split" }) { it.openStickerTray() }
         }
         shot("japanese", "peekaboo", january, Locale.JAPAN)
         shot("hindi", "pantry", january, Locale.forLanguageTag("hi-IN"))

@@ -109,7 +109,7 @@ object StandLayout : MonthLayout {
 
     override fun geometry(room: PageRoom, rows: Int, monthNumber: Int, rightToLeft: Boolean, art: ArtFacts): PageGeometry {
         val bands = arrange(room, ArtRoom(least = 28f, ideal = 58f, most = 64f), titleHeight = 24f, rows)
-        val edge = if (room.isSideBySide) bands.art.top + bands.art.height * 0.62f else bands.art.bottom
+        val edge = if (room.sideBySide) bands.art.top + bands.art.height * 0.62f else bands.art.bottom
         val drawn = art.bounds
         val width = minOf(
             bands.art.width / drawn.width,

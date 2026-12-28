@@ -9,8 +9,10 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDR
 
 yes 2>/dev/null | sdkmanager --install "$image" emulator platform-tools >/dev/null || true
 echo no | avdmanager create avd --force --name tour --package "$image" --device pixel_7
-sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/tour.avd/config.ini"
-echo 'disk.dataPartition.size=3G' >>"$ANDROID_AVD_HOME/tour.avd/config.ini"
+config="$ANDROID_AVD_HOME/tour.avd/config.ini"
+sed -i '/^disk.dataPartition.size/d; /^hw.lcd.\(width\|height\|density\)/d' "$config"
+# A 19.5:9 phone, with fewer pixels than usual because they are drawn without a graphics card.
+printf '%s\n' 'disk.dataPartition.size=3G' 'hw.lcd.width=720' 'hw.lcd.height=1560' 'hw.lcd.density=280' >>"$config"
 mkdir -p "$out"
 emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 ${EMULATOR_FLAGS:-} \
     >"$out/emulator.log" 2>&1 &

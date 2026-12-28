@@ -29,6 +29,7 @@ private const val HeaderHeight = 8f
 private const val SideInset = 4.6f
 private const val LeastRow = 9.6f
 private const val MostRow = 16f
+private const val LeastTitle = 0.6f
 
 /**
  * Divides a page between art, title, and dates. The dates get the full width. Short pages take height from the weeks
@@ -36,11 +37,13 @@ private const val MostRow = 16f
  */
 internal fun arrange(room: PageRoom, art: ArtRoom, titleHeight: Float, rows: Int, artFirst: Boolean = true): Bands {
     val clear = room.clear
-    if (room.isSideBySide) return arrangeSideBySide(room, art, titleHeight)
+    if (room.sideBySide) return arrangeSideBySide(room, art, titleHeight)
 
-    val u = room.page.width / 100
-    val left = clear.left + SideInset * u
-    val right = clear.right - SideInset * u
+    // When a window is too short for the smallest heading and all the weeks, everything is set smaller together.
+    val essential = titleHeight * LeastTitle + HeaderHeight + rows * LeastRow + 1f
+    val u = minOf(room.page.width / 100, clear.height / essential)
+    val left = clear.left + SideInset * room.page.width / 100
+    val right = clear.right - SideInset * room.page.width / 100
     val top = if (art.bleeds) 0f else clear.top
     val bottom = clear.bottom - u
     val bar = if (art.bleeds) clear.top * 0.5f else 0f
@@ -59,12 +62,14 @@ internal fun arrange(room: PageRoom, art: ArtRoom, titleHeight: Float, rows: Int
         picture -= spill
     }
     if (picture < art.least * u) {
-        title -= (art.least * u - picture).coerceAtMost(title * 0.28f)
+        title -= (art.least * u - picture).coerceAtMost(title * (1 - LeastTitle))
         picture = free() - row * 5
     }
-    if (picture < 14 * u) {
-        picture = 0f
-        row = free() / 5
+    // A sliver of art is worse than none, but the page still has to start below the status bar.
+    val underBar = clear.top - top
+    if (picture < 14 * u + underBar) {
+        picture = underBar
+        row = free() / 5 - underBar / 5
     }
     val dates = header + row * 5
     return if (artFirst) {
