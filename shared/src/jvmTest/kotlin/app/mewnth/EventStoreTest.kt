@@ -67,12 +67,48 @@ class EventStoreTest {
     }
 
     @Test
-    fun turningASeriesIntoOneEventShowsItEvenIfItsFirstDateWasDeleted() = runBlocking {
+    fun turningASeriesIntoOneEventKeepsTheDateOnScreen() = runBlocking {
         app.events.save(weekly)
         app.events.delete(stored().single(), first, SeriesScope.This)
         val day = LocalDate(2027, 1, 18)
         app.events.save(weekly.copy(startDate = day, endDate = day, repeat = Repeat.None), stored().single(), day, SeriesScope.All)
-        assertEquals(listOf(4 to "Pottery"), titles())
+        assertEquals(listOf(18 to "Pottery"), titles())
+    }
+
+    private fun monthly(start: LocalDate) = weekly.copy(startDate = start, endDate = start, repeat = Repeat.Monthly)
+
+    private fun dates(from: LocalDate, to: LocalDate) = runBlocking { app.occurrences(from, to).map { it.startDate } }
+
+    @Test
+    fun movingAWholeMonthlySeriesLandsOnTheChosenDay() = runBlocking {
+        app.events.save(monthly(LocalDate(2027, 1, 15)))
+        val chosen = LocalDate(2027, 3, 15)
+        app.events.save(monthly(chosen), stored().single(), LocalDate(2027, 2, 15), SeriesScope.All)
+        assertEquals(
+            listOf(LocalDate(2027, 2, 15), chosen, LocalDate(2027, 4, 15)),
+            dates(LocalDate(2027, 1, 1), LocalDate(2027, 4, 30)),
+        )
+    }
+
+    @Test
+    fun movingAMonthlySeriesToThe31stStartsInAMonthThatHasOne() = runBlocking {
+        app.events.save(monthly(LocalDate(2027, 2, 10)))
+        val chosen = LocalDate(2027, 3, 31)
+        app.events.save(monthly(chosen), stored().single(), LocalDate(2027, 3, 10), SeriesScope.All)
+        assertEquals(listOf(chosen, LocalDate(2027, 5, 31)), dates(LocalDate(2027, 1, 1), LocalDate(2027, 6, 30)))
+    }
+
+    @Test
+    fun aDeletedMonthStaysDeletedWhenTheSeriesIsSplitOrMoved() = runBlocking {
+        for (scope in listOf(SeriesScope.ThisAndFuture, SeriesScope.All)) {
+            val start = LocalDate(2027, 1, 15)
+            app.events.save(monthly(start))
+            app.events.delete(stored().single(), LocalDate(2027, 2, 15), SeriesScope.This)
+            val chosen = LocalDate(2027, 2, 15)
+            app.events.save(monthly(chosen), stored().single(), start, scope)
+            assertEquals(listOf(chosen, LocalDate(2027, 4, 15)), dates(LocalDate(2027, 1, 1), LocalDate(2027, 4, 30)), "$scope")
+            app.events.delete(stored().single(), chosen, SeriesScope.All)
+        }
     }
 
     @Test

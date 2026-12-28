@@ -1,6 +1,9 @@
 package app.mewnth.model
 
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -80,6 +83,26 @@ class RecurrenceTest {
         assertTrue(event(start, Repeat.None, until = LocalDate(2027, 1, 9)).happens())
         // 10 January 2027 is a Sunday, so a weekday series that ends that day has no dates either.
         assertFalse(event(start, Repeat.Weekdays, until = start).happens())
+    }
+
+    @Test
+    fun aMovedSeriesFallsOnTheChosenDateAndKeepsItsPlaces() {
+        val series = listOf(Repeat.Daily, Repeat.Weekdays, Repeat.Weekly, Repeat.Fortnightly, Repeat.Monthly, Repeat.Yearly)
+        for (repeat in series) for (startDay in listOf(4, 15, 29)) for (days in listOf(-40, -3, 1, 28, 31, 200)) {
+            val before = event(LocalDate(2027, 1, startDay), repeat)
+            val dates = before.starts(before.startDate, LocalDate(2033, 1, 31)).take(6)
+            for (from in dates) {
+                val to = from.plus(days, DateTimeUnit.DAY)
+                if (repeat == Repeat.Weekdays && to.dayOfWeek.isoDayNumber > 5) continue
+                val start = before.movedStart(from, to)
+                val after = event(start, repeat)
+                assertTrue(after.fallsOn(to), "$repeat $from to $to starts $start")
+                for (date in dates) repeat.move(date, from, to)?.let {
+                    assertTrue(after.fallsOn(it), "$repeat $date became $it when $from moved to $to")
+                }
+                assertEquals(to, repeat.move(from, from, to))
+            }
+        }
     }
 
     @Test
