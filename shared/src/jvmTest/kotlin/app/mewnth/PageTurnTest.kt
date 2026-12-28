@@ -39,6 +39,34 @@ class PageTurnTest {
         }
     }
 
+    /** A busy phone reports a swipe in a few long moves, and the first one counts too. */
+    @Test
+    fun aSwipeOnABusyPhoneStillTurnsThePage() = deck("meadow") { state ->
+        for ((direction, months) in listOf(-1 to 1, 1 to 0)) {
+            onRoot().performTouchInput {
+                down(Offset(width * (0.5f - direction * 0.35f), centerY))
+                moveBy(Offset(direction * width * 0.45f, 0f), delayMillis = 150)
+                moveBy(Offset(direction * width * 0.25f, 0f), delayMillis = 150)
+                up()
+            }
+            mainClock.advanceTimeBy(1_500)
+            assertEquals(months, state.months(), "swiping ${if (direction < 0) "forward" else "back"}")
+        }
+    }
+
+    /** Pulling a page part of the way and flicking it back leaves it where it was. */
+    @Test
+    fun flickingAPageBackCancelsTheTurn() = deck("meadow") { state ->
+        onRoot().performTouchInput {
+            down(Offset(width * 0.85f, centerY))
+            repeat(14) { moveBy(Offset(-width * 0.04f, 0f), delayMillis = 16) }
+            repeat(5) { moveBy(Offset(width * 0.03f, 0f), delayMillis = 16) }
+            up()
+        }
+        mainClock.advanceTimeBy(1_500)
+        assertEquals(0, state.months())
+    }
+
     /** Where the pages are in every frame of: forward, forward but let go early, back, back but let go early, up, and down. */
     private fun turns(theme: String): List<List<Float>> {
         val frames = mutableListOf<List<Float>>()
