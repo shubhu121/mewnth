@@ -13,15 +13,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.YearMonth
-import kotlinx.datetime.atTime
-import kotlinx.datetime.toInstant
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import java.util.Locale
 import kotlin.test.Test
-import kotlin.time.Clock
 
 /** Renders the real screens to build/renders for a person to look at. Set MEWNTH_RENDER=1, or to theme ids. */
 class RenderPages {
@@ -69,11 +65,7 @@ class RenderPages {
             val sticker = app.themes.pack(theme).stickers.firstOrNull()?.let { "$theme/$it" } ?: "doodle/stickers/bloom.webp"
             app.events.placeSticker(PlacedSticker(LocalDate(month.year, month.month, 20), sticker, 8f))
         }
-        val noon = LocalDate(month.year, month.month, 15).atTime(12, 0).toInstant(TimeZoneContext.System.currentTimeZone())
-        val clock = object : Clock {
-            override fun now() = noon
-        }
-        val state = CalendarState(app, CoroutineScope(Dispatchers.Unconfined), clock)
+        val state = CalendarState(app, CoroutineScope(Dispatchers.Unconfined), fixedClock(LocalDate(month.year, month.month, 15)))
         prepare(state)
         ImageComposeScene(720, 1600, Density(1.75f)) { App(state) }.use { scene ->
             scene.render(0)

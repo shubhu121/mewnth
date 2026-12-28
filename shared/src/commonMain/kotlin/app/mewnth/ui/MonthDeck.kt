@@ -302,7 +302,7 @@ private fun DeckPage(
                     .drawBehind {
                         val radius = geometry.page.width * 0.075f
                         drawRoundRect(scene.style.paper, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius))
-                        image?.let { imageFit(it, Rect(center, this.size.width * 0.42f)) }
+                        image?.let { imageFit(it, Rect(center, this.size.width * 0.48f)) }
                     },
             )
         }

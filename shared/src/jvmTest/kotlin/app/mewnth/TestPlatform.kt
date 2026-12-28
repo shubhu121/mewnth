@@ -19,6 +19,8 @@ import app.mewnth.platform.Reminders
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.toJavaLocalDate
 import kotlinx.datetime.toJavaLocalTime
@@ -33,6 +35,14 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+
+/** A clock that stands still at noon. */
+fun fixedClock(date: LocalDate): Clock = object : Clock {
+    private val noon = date.atStartOfDayIn(TimeZoneContext.System.currentTimeZone()) + 12.hours
+    override fun now() = noon
+}
 
 /** Runs the shared code on a desktop JVM, so pages can be tested and rendered without a phone. */
 class TestPlatform(private val language: Locale = Locale.UK) : Platform {
