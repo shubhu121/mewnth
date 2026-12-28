@@ -1,0 +1,40 @@
+name: Android tour
+
+# Run by hand: builds the app, walks through it on an emulator, and keeps the pictures.
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Android system image
+        default: system-images;android-36;google_apis;x86_64
+
+permissions:
+  contents: read
+
+jobs:
+  tour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build
+        run: |
+          yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" >/dev/null || true
+          ./gradlew :androidApp:assembleMeasure
+      - name: Tour
+        run: tools/tour/emulator.sh "${{ inputs.image }}" androidApp/build/outputs/apk/measure/androidApp-measure.apk tour
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tour
+          path: tour

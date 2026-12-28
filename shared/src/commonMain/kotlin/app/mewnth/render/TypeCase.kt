@@ -9,7 +9,6 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -31,7 +30,7 @@ class TypeCase(
     private val monthTitle: (MonthStyle, String) -> FontFamily = { _, _ -> title },
 ) {
     private val pixelsPerSp = Density(density.density, 1f)
-    private val measurer = TextMeasurer(fontResolver, pixelsPerSp, direction, LocaleList.current, cacheSize = 0)
+    private val measurer = TextMeasurer(fontResolver, pixelsPerSp, direction, cacheSize = 0)
     private val layouts = HashMap<Key, TextLayoutResult>()
 
     fun layout(text: String, font: FontFamily, size: Float, maxWidth: Float = Float.POSITIVE_INFINITY): TextLayoutResult {
