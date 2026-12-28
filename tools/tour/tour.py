@@ -42,9 +42,17 @@ def nodes():
         shell("uiautomator dump /sdcard/ui.xml")
         text = adb("exec-out", "cat", "/sdcard/ui.xml")
         try:
-            return list(ElementTree.fromstring(text[text.index("<?xml"):]).iter("node"))
+            found = list(ElementTree.fromstring(text[text.index("<?xml"):]).iter("node"))
         except (ValueError, ElementTree.ParseError):
             time.sleep(1)
+            continue
+        if not any("isn't responding" in (node.get("text") or "") for node in found):
+            return found
+        # A slow emulator reports its own apps as stuck. Mewnth's own reports are counted at the end.
+        wait = next(node for node in found if node.get("text") == "Wait")
+        left, top, right, bottom = map(int, re.findall(r"\d+", wait.get("bounds")))
+        shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+        time.sleep(3)
     return []
 
 
@@ -235,13 +243,14 @@ def phone_calendar():
 
 
 def scroll_to(pattern):
-    for _ in range(8):
+    """Looks further down the list, then back up."""
+    for start, end in [(0.8, 0.5)] * 4 + [(0.5, 0.8)] * 8:
         try:
-            if find(pattern, wait=2)[1] < HEIGHT * 0.85:
+            if HEIGHT * 0.25 < find(pattern, wait=2)[1] < HEIGHT * 0.9:
                 return
         except LookupError:
             pass
-        shell(f"input swipe {WIDTH // 2} {int(HEIGHT * 0.8)} {WIDTH // 2} {int(HEIGHT * 0.5)} 400")
+        shell(f"input swipe {WIDTH // 2} {int(HEIGHT * start)} {WIDTH // 2} {int(HEIGHT * end)} 400")
         time.sleep(1)
 
 
@@ -260,8 +269,8 @@ def place_widgets():
         time.sleep(1)
         tap("Today, Coming up, Month")
         time.sleep(2)
-        scroll_to(f"{title} widget.*")
-        tap(f"{title} widget.*")
+        scroll_to(title)
+        tap(title)
         time.sleep(1)
         shot(f"widget-picker-{title.lower().replace(' ', '-')}")
         tap("(?i)add( widget)?")
@@ -341,7 +350,7 @@ def report():
     log = adb("logcat", "-d", timeout=200)
     (OUT / "logcat.txt").write_text(log)
     for line in log.splitlines():
-        if re.search(r"FATAL EXCEPTION|MewnthPerf|exceeds maximum bitmap|ANR in app.mewnth|GlanceAppWidget.*(rror|xception)", line):
+        if re.search(r"FATAL EXCEPTION|Process: app.mewnth|MewnthPerf|exceeds maximum bitmap|ANR in app.mewnth|GlanceAppWidget.*(rror|xception)", line):
             print(line)
     if f"Process: {PACKAGE}" in log:
         failures.append("crash")
