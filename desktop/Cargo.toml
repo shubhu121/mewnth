@@ -10,6 +10,8 @@ rust-version = "1.100"
 publish = false
 
 [dependencies]
+chrono = "0.4.46"
+desk-core = { path = "crates/desk-core" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
 
