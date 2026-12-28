@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.CircleShape
@@ -124,8 +125,9 @@ fun App(
     val sideBySide = PageRoom.splits(window.toSize(), with(density) { LeastToolbarWidth.toPx() })
     val bars = SystemBars(
         lightAtTop = layoutFor(pack.layout).isLightAtTop(page, app.themes.artFacts(pack, facing), sideBySide),
-        // The sticker tray covers the foot of the page, and follows the phone's dark theme.
-        lightAtBottom = if (state.stickerTrayOpen) !dark else suitsDarkIcons(page.paper),
+        // The sticker tray covers the foot of the page, and follows the phone's dark theme. Beside the art it covers only
+        // half of it, and stops short of the navigation buttons.
+        lightAtBottom = if (state.stickerTrayOpen && !sideBySide) !dark else suitsDarkIcons(page.paper),
     )
     LaunchedEffect(bars) { onSystemBars(bars) }
     val foot = Modifier.fillMaxWidth(if (sideBySide) 0.5f else 1f)
@@ -178,7 +180,8 @@ fun App(
                 exit = slideOutVertically { it },
             ) {
                 StickerTray(
-                    modifier = Modifier.onSizeChanged { trayHeight = with(density) { it.height.toDp() } },
+                    modifier = Modifier.onSizeChanged { trayHeight = with(density) { it.height.toDp() } }
+                        .then(if (sideBySide) Modifier.windowInsetsPadding(WindowInsets.tappableElement.only(WindowInsetsSides.Right + WindowInsetsSides.Bottom)) else Modifier),
                     themes = app.themes,
                     first = pack,
                     hand = hand,

@@ -1,5 +1,9 @@
 package app.mewnth
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.LocalSystemTheme
+import androidx.compose.ui.SystemTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -28,37 +32,58 @@ class SystemBarsTest {
 
     @Test
     fun iconsStandOutAcrossTheWholeBarInWideWindows() {
-        val windows = listOf(
-            Screen("tablet", 1280, 800, 1f, statusBar = 24, navigationBar = 48, buttonsBottom = 48),
-            Screen("turned phone", 860, 400, 1f, statusBar = 24, navigationBar = 0, buttonsLeft = 48),
-        )
         val app = Mewnth(TestPlatform())
-        val lost = mutableSetOf<String>()
-        for (screen in windows) for (id in app.themes.ids) for (month in 1..12) {
-            app.settings.setTheme(id)
+        val lost = app.themes.ids.flatMap { id -> (1..12).flatMap { month -> lostIcons(app, id, month) } }
+        assertEquals(emptyList(), lost)
+    }
+
+    @Test
+    fun navigationButtonsStandOutBesideADarkStickerTray() {
+        val app = Mewnth(TestPlatform())
+        val lost = app.themes.ids.flatMap { id -> listOf(1, 8, 12).flatMap { month -> lostIcons(app, id, month, darkTray = true) } }
+        assertEquals(emptyList(), lost)
+    }
+
+    /** Draws a month in wide windows, and lists the system bars with a part on which their icons cannot be seen. */
+    @OptIn(InternalComposeUiApi::class)
+    private fun lostIcons(app: Mewnth, theme: String, month: Int, darkTray: Boolean = false): List<String> {
+        val upright = Screen("tablet", 1280, 800, 1f, statusBar = 24, navigationBar = 48, buttonsBottom = 48)
+        val buttonsLeft = Screen("phone, buttons left", 860, 400, 1f, statusBar = 24, navigationBar = 0, buttonsLeft = 48)
+        val buttonsRight = Screen("phone, buttons right", 860, 400, 1f, statusBar = 24, navigationBar = 0, buttonsRight = 48)
+        app.settings.setTheme(theme)
+        return listOf(upright, buttonsLeft, buttonsRight).flatMap { screen ->
             var bars: SystemBars? = null
             val state = CalendarState(app, fixedClock(LocalDate(2027, month, 15)))
-            screen.scene { App(state, onSystemBars = { bars = it }) }.use { scene ->
+            if (darkTray) state.openStickerTray()
+            screen.scene {
+                CompositionLocalProvider(LocalSystemTheme provides if (darkTray) SystemTheme.Dark else SystemTheme.Light) {
+                    App(state, onSystemBars = { bars = it })
+                }
+            }.use { scene ->
                 var image = scene.render(0)
-                repeat(30) {
+                repeat(40) {
                     image = scene.render((it + 1) * 16_000_000L)
                     Thread.sleep(2)
                 }
                 val shown = checkNotNull(bars)
                 val pixels = image.toComposeImageBitmap().toPixelMap()
-                fun check(bar: String, light: Boolean, across: IntRange, down: IntRange) {
-                    for (x in across step 20) for (y in down step 12) {
+                fun isLost(light: Boolean, across: IntRange, down: IntRange) = (across step 20).any { x ->
+                    (down step 12).any { y ->
                         val page = pixels[x, y]
-                        val icon = if (light) Color(0x99000000).compositeOver(page) else Color.White
-                        if (contrast(icon, page) < 2.5f) lost += "$id $month ${screen.name} $bar"
+                        contrast(if (light) Color(0x99000000).compositeOver(page) else Color.White, page) < 2.5f
                     }
                 }
-                check("status bar", shown.lightAtTop, 0 until screen.width, 6..18)
-                if (screen.name == "tablet") check("buttons", shown.lightAtBottom, 0 until screen.width, 756..796)
-                else check("buttons", shown.lightAtBottom, 4..44, 30..396)
+                val buttons = when (screen) {
+                    upright -> isLost(shown.lightAtBottom, 0 until 1280, 756..796)
+                    buttonsLeft -> isLost(shown.lightAtBottom, 4..44, 30..396)
+                    else -> isLost(shown.lightAtBottom, 816..856, 30..396)
+                }
+                listOfNotNull(
+                    "$theme $month ${screen.name}: status bar".takeIf { isLost(shown.lightAtTop, 0 until screen.width, 6..18) },
+                    "$theme $month ${screen.name}: buttons".takeIf { buttons },
+                )
             }
         }
-        assertEquals(emptySet(), lost)
     }
 
     @Test

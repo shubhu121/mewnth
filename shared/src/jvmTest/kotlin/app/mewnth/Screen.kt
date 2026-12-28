@@ -22,6 +22,7 @@ class Screen(
     private val navigationBar: Int = 24,
     private val fontScale: Float = 1f,
     private val buttonsLeft: Int = 0,
+    private val buttonsRight: Int = 0,
     private val buttonsBottom: Int = 0,
 ) {
     fun scene(content: @Composable () -> Unit) = ImageComposeScene(width, height, Density(density, fontScale)) { Bars(content) }
@@ -38,9 +39,9 @@ class Screen(
     private fun Bars(content: @Composable () -> Unit) {
         val insets = object : PlatformWindowInsets {
             override val statusBars = PlatformInsets(0, (statusBar * density).toInt(), 0, 0)
-            override val navigationBars = PlatformInsets((buttonsLeft * density).toInt(), 0, 0, (navigationBar * density).toInt())
-            override val systemBars = PlatformInsets((buttonsLeft * density).toInt(), (statusBar * density).toInt(), 0, (navigationBar * density).toInt())
-            override val tappableElement = PlatformInsets((buttonsLeft * density).toInt(), (statusBar * density).toInt(), 0, (buttonsBottom * density).toInt())
+            override val navigationBars = PlatformInsets((buttonsLeft * density).toInt(), 0, (buttonsRight * density).toInt(), (navigationBar * density).toInt())
+            override val systemBars = PlatformInsets((buttonsLeft * density).toInt(), (statusBar * density).toInt(), (buttonsRight * density).toInt(), (navigationBar * density).toInt())
+            override val tappableElement = PlatformInsets((buttonsLeft * density).toInt(), (statusBar * density).toInt(), (buttonsRight * density).toInt(), (buttonsBottom * density).toInt())
         }
         CompositionLocalProvider(LocalPlatformWindowInsets provides insets, content = content)
     }
