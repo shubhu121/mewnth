@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "mewnth-desk"
+version = "0.1.0"
+license = "GPL-3.0-only"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[dependencies]
+async-channel = "2.5"
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+desk-art = { path = "crates/desk-art" }
+desk-core = { path = "crates/desk-core" }
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+unicode-bidi = "0.3"
+unicode-segmentation = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.dev]
+debug = 0
