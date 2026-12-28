@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-apk=androidApp/build/outputs/apk/release/androidApp-release.apk
+apk=${3:-androidApp/build/outputs/apk/release/androidApp-release.apk}
 tools="$ANDROID_HOME/build-tools/37.0.0"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 badging=$("$tools/aapt2" dump badging "$apk")
@@ -9,15 +9,17 @@ manifest=$("$tools/aapt2" dump xmltree "$apk" --file AndroidManifest.xml)
 cert=$("$tools/apksigner" verify --print-certs "$apk")
 [[ "$badging" == "package: name='app.mewnth' "* && "$badging" != *application-debuggable* ]]
 [[ "$manifest" != *TestResultsActivity* && "$manifest" != *PinWidgetActivity* ]]
+classes=$("$tools/dexdump" "$apk" | grep 'Class descriptor .*Lapp/mewnth/android/widget/')
 for widget in Today Upcoming Month; do
     grep -Fq "app.mewnth.android.widget.${widget}WidgetReceiver" <<< "$manifest"
+    grep -Fq "Lapp/mewnth/android/widget/${widget}Widget;" <<< "$classes"
 done
 revision=$(unzip -p "$apk" META-INF/version-control-info.textproto)
 grep -Fq "revision: \"$(git rev-parse HEAD)\"" <<< "$revision"
 if [[ $# -gt 0 ]]; then
     [[ "$badging" == *"versionCode='$2' versionName='$1'"* ]] || { echo "Unexpected APK version"; exit 1; }
 fi
-if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
+if [[ ${GITHUB_REF_TYPE:-} == tag || $# -eq 3 ]]; then
     fingerprint=$(awk -F': ' '/certificate SHA-256 digest:/ {print $NF}' <<< "$cert" | sort -u)
     [[ "$fingerprint" =~ ^[0-9a-f]{64}$ && "$fingerprint" == "${MEWNTH_SIGNING_SHA256:?Missing signing certificate pin}" &&
        "$cert" != *'CN=Android Debug'* ]] || { echo "Untrusted signing certificate"; exit 1; }
@@ -62,7 +64,7 @@ if grep -Eq '(Process: |am_(crash|anr).*[, ])app\.mewnth([, :]|$)' <<< "$crashes
     exit 1
 fi
 sha256sum --check <<< "$checksum"
-if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
+if [[ ${GITHUB_REF_TYPE:-} == tag && $# -eq 2 ]]; then
     mkdir dist
     mv "$apk" "dist/Mewnth-$1.apk"
     cd dist

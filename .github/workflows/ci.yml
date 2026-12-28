@@ -3,7 +3,7 @@ name: Mobile CI
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   push:
     branches: [main]
 
@@ -11,12 +11,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: mobile-${{ github.event.pull_request.number || github.ref }}
+  group: mobile-${{ github.event.action == 'edited' && !github.event.changes.base && github.run_id || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   android:
     name: Shared tests and Android release
+    if: github.event.action != 'edited' || github.event.changes.base.ref.from
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
@@ -48,6 +49,17 @@ jobs:
           test -s shared/build/classes/kotlin/iosSimulatorArm64/main/klib/shared/default/linkdata/module
       - name: Launch the minified release on Android 17
         run: tools/ci/check-apk.sh
+      - name: Stage signing input only (not for installation)
+        if: github.event_name == 'push' && github.event.repository.private
+        run: cp androidApp/build/outputs/apk/release/androidApp-release.apk "$RUNNER_TEMP/signing-input.bin"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'push' && github.event.repository.private
+        with:
+          name: android-signing-input
+          path: ${{ runner.temp }}/signing-input.bin
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
 
   ios:
     name: iOS app and WidgetKit extension
