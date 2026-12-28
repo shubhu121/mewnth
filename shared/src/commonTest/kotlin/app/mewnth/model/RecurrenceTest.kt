@@ -3,6 +3,8 @@ package app.mewnth.model
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class RecurrenceTest {
     private fun event(
@@ -67,6 +69,17 @@ class RecurrenceTest {
     fun aTripThatStartedLastMonthStillShows() {
         val event = event(LocalDate(2026, 12, 29), Repeat.None, end = LocalDate(2027, 1, 3))
         assertEquals(listOf(LocalDate(2026, 12, 29)), event.starts(january.first, january.second))
+    }
+
+    @Test
+    fun aSeriesThatEndsBeforeItStartsNeverHappens() {
+        val start = LocalDate(2027, 1, 10)
+        assertFalse(event(start, Repeat.Daily, until = LocalDate(2027, 1, 9)).happens())
+        assertTrue(event(start, Repeat.Daily, until = start).happens())
+        assertTrue(event(start, Repeat.Daily).happens())
+        assertTrue(event(start, Repeat.None, until = LocalDate(2027, 1, 9)).happens())
+        // 10 January 2027 is a Sunday, so a weekday series that ends that day has no dates either.
+        assertFalse(event(start, Repeat.Weekdays, until = start).happens())
     }
 
     @Test

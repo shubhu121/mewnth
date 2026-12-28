@@ -20,7 +20,7 @@ class StickerDragTest {
             val app = Mewnth(TestPlatform())
             app.settings.setTheme(theme)
             val state = CalendarState(app, fixedClock(LocalDate(2027, 5, 15)))
-            state.stickerTrayOpen = true
+            state.openStickerTray()
             // May 2027 has six weeks when they start on a Monday, so its last days are the lowest a date can be.
             runDesktopComposeUiTest(width = 720, height = 1560) {
                 setContent { App(state) }

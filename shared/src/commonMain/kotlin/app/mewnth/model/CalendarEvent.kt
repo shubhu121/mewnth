@@ -68,6 +68,10 @@ fun CalendarEvent.occurrencesBetween(from: LocalDate, to: LocalDate): List<Occur
         }
         .toList()
 
+/** False for a series that ends before its first date, which could never be seen, opened, or deleted. */
+fun CalendarEvent.happens(): Boolean =
+    repeat == Repeat.None || repeatUntil == null || occurrencesBetween(startDate, repeatUntil).isNotEmpty()
+
 private fun CalendarEvent.startDatesOverlapping(from: LocalDate, to: LocalDate): Sequence<LocalDate> {
     val first = maxOf(startDate, from.minus(spanDays, DateTimeUnit.DAY))
     val last = if (repeat == Repeat.None) minOf(startDate, to) else minOf(repeatUntil ?: to, to)

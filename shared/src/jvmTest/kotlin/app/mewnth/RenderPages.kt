@@ -43,7 +43,7 @@ class RenderPages {
         shot("sheet-themes", "riso", january) { it.sheet = Sheet.Themes }
         shot("sheet-settings", "meadow", january) { it.sheet = Sheet.Settings }
         for (theme in listOf("doodle", "meadow", "peekaboo", "riso", "pantry")) {
-            shot("tray-$theme", theme, YearMonth(2027, 5)) { it.stickerTrayOpen = true }
+            shot("tray-$theme", theme, YearMonth(2027, 5)) { it.openStickerTray() }
         }
         shot("japanese", "peekaboo", january, Locale.JAPAN)
         shot("hindi", "pantry", january, Locale.forLanguageTag("hi-IN"))

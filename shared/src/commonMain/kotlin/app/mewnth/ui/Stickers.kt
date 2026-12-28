@@ -60,6 +60,11 @@ class StickerHand {
     var picked by mutableStateOf<String?>(null)
     var dragged by mutableStateOf<String?>(null)
     var position by mutableStateOf(Offset.Zero)
+
+    fun putBack() {
+        picked = null
+        dragged = null
+    }
 }
 
 /** Every pack's stickers, starting with the ones that match the current theme. */

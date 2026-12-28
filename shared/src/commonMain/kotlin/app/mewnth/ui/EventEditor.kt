@@ -44,6 +44,7 @@ import app.mewnth.model.CalendarEvent
 import app.mewnth.model.MinutesPerDay
 import app.mewnth.model.Occurrence
 import app.mewnth.model.Repeat
+import app.mewnth.model.happens
 import app.mewnth.platform.LocaleInfo
 import app.mewnth.resources.*
 import kotlinx.coroutines.launch
@@ -72,7 +73,8 @@ private data class Draft(
     val reminder: Int?,
 ) {
     val isValid: Boolean
-        get() = title.isNotBlank() && (endDate > startDate || endDate == startDate && (allDay || endMinute >= startMinute))
+        get() = title.isNotBlank() && (endDate > startDate || endDate == startDate && (allDay || endMinute >= startMinute)) &&
+            toEvent().happens()
 
     /** Moving the start keeps the event as long as it was. */
     fun startingAt(date: LocalDate = startDate, minute: Int = startMinute): Draft {
@@ -83,6 +85,7 @@ private data class Draft(
             startMinute = minute,
             endDate = if (allDay) date.plus(startDate.daysUntil(endDate), DateTimeUnit.DAY) else date.plus(end.floorDiv(MinutesPerDay), DateTimeUnit.DAY),
             endMinute = if (allDay) endMinute else end.mod(MinutesPerDay),
+            until = until?.let { maxOf(it, date) },
         )
     }
 
@@ -228,7 +231,7 @@ fun EventEditor(state: CalendarState, locale: LocaleInfo, sheet: Sheet.Editor, o
     when (picking) {
         Picking.StartDate -> PickDate(draft.startDate, { picking = null }) { draft = draft.startingAt(date = it) }
         Picking.EndDate -> PickDate(draft.endDate, { picking = null }) { draft = draft.copy(endDate = it) }
-        Picking.Until -> PickDate(draft.until ?: draft.startDate, { picking = null }) { draft = draft.copy(until = it) }
+        Picking.Until -> PickDate(draft.until ?: draft.startDate, { picking = null }) { draft = draft.copy(until = maxOf(it, draft.startDate)) }
         Picking.StartTime -> PickTime(draft.startMinute, locale, { picking = null }) { draft = draft.startingAt(minute = it) }
         Picking.EndTime -> PickTime(draft.endMinute, locale, { picking = null }) { draft = draft.copy(endMinute = it) }
         null -> Unit

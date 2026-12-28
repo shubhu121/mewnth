@@ -39,11 +39,23 @@ class CalendarState(val app: Mewnth, private val clock: Clock = Clock.System) {
     val deck = DeckState(today.yearMonth)
     var sheet by mutableStateOf<Sheet?>(null)
     var stickerTrayOpen by mutableStateOf(false)
+        private set
+    val hand = StickerHand()
     var deviceMonths by mutableStateOf(emptyMap<YearMonth, List<Occurrence>>())
         private set
 
-    fun openDay(date: LocalDate) {
+    fun openStickerTray() {
+        stickerTrayOpen = true
+    }
+
+    /** Puts back whatever sticker was in hand, so a later tap on a date cannot place it. */
+    fun closeStickerTray() {
         stickerTrayOpen = false
+        hand.putBack()
+    }
+
+    fun openDay(date: LocalDate) {
+        closeStickerTray()
         sheet = Sheet.Day(date)
         if (date.yearMonth != deck.month) deck.request(date.yearMonth)
     }
