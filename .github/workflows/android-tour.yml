@@ -12,7 +12,7 @@ permissions:
 jobs:
   tour:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,17 +20,21 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Allow the emulator to use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Build
+      - name: Build, unless the branch carries an APK to test
         run: |
+          if [ -f tour.apk ]; then exit 0; fi
           yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" >/dev/null || true
           ./gradlew :androidApp:assembleMeasure
+          cp androidApp/build/outputs/apk/measure/androidApp-measure.apk tour.apk
       - name: Tour
-        run: tools/tour/emulator.sh "system-images;android-37.0;google_apis;x86_64" androidApp/build/outputs/apk/measure/androidApp-measure.apk tour
+        run: tools/tour/emulator.sh "system-images;android-37.0;google_apis;x86_64" tour.apk tour
       - uses: actions/upload-artifact@v4
         if: always()
         with:
