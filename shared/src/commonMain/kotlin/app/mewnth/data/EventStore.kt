@@ -3,7 +3,10 @@ package app.mewnth.data
 import app.mewnth.db.MewnthDatabase
 import app.mewnth.model.CalendarEvent
 import app.mewnth.model.Repeat
+import app.mewnth.model.fallsOn
 import app.mewnth.model.happens
+import app.mewnth.model.move
+import app.mewnth.model.movedStart
 import app.mewnth.platform.Platform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -64,24 +67,22 @@ class EventStore(platform: Platform, scope: CoroutineScope) {
                     insert(event)
                     if (event.repeat == original.repeat) {
                         val later = original.skippedDates.filter { it >= occurrence }
-                        skipShifted(mewnthQueries.lastInsertedId().executeAsOne(), later, occurrence.daysUntil(event.startDate))
+                        skipMoved(mewnthQueries.lastInsertedId().executeAsOne(), original.repeat, later, occurrence, event.startDate)
                     }
                 }
                 SeriesScope.All -> {
-                    val shift = occurrence.daysUntil(event.startDate)
-                    val start = original.startDate.plus(shift, DateTimeUnit.DAY)
-                    update(
-                        event.copy(
-                            id = original.id,
-                            startDate = start,
-                            endDate = start.plus(event.spanDays, DateTimeUnit.DAY),
-                        ),
-                    )
-                    if (event.repeat != original.repeat) {
-                        mewnthQueries.deleteSkippedDates(original.id)
-                    } else if (shift != 0) {
-                        mewnthQueries.deleteSkippedDates(original.id)
-                        skipShifted(original.id, original.skippedDates, shift)
+                    val moved = event.startDate
+                    val start = if (event.repeat == original.repeat) {
+                        original.movedStart(occurrence, moved)
+                    } else {
+                        // A new way of repeating keeps the old start if that still leads to the date on screen.
+                        val shifted = original.startDate.plus(occurrence.daysUntil(moved), DateTimeUnit.DAY)
+                        if (event.copy(startDate = shifted).fallsOn(moved)) shifted else moved
+                    }
+                    update(event.copy(id = original.id, startDate = start, endDate = start.plus(event.spanDays, DateTimeUnit.DAY)))
+                    mewnthQueries.deleteSkippedDates(original.id)
+                    if (event.repeat == original.repeat) {
+                        skipMoved(original.id, original.repeat, original.skippedDates, occurrence, moved)
                     }
                 }
             }
@@ -139,8 +140,8 @@ class EventStore(platform: Platform, scope: CoroutineScope) {
     }
 
     /** Dates that were deleted or changed on their own stay that way when their series moves or is split. */
-    private fun MewnthDatabase.skipShifted(id: Long, dates: Collection<LocalDate>, days: Int) =
-        dates.forEach { skip(id, it.plus(days, DateTimeUnit.DAY)) }
+    private fun MewnthDatabase.skipMoved(id: Long, repeat: Repeat, dates: Collection<LocalDate>, from: LocalDate, to: LocalDate) =
+        dates.mapNotNull { repeat.move(it, from, to) }.forEach { skip(id, it) }
 
     private fun MewnthDatabase.endSeriesBefore(event: CalendarEvent, date: LocalDate) {
         val ended = event.copy(repeatUntil = date.minus(1, DateTimeUnit.DAY))

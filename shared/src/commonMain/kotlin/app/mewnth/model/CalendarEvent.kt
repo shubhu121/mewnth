@@ -72,6 +72,39 @@ fun CalendarEvent.occurrencesBetween(from: LocalDate, to: LocalDate): List<Occur
 fun CalendarEvent.happens(): Boolean =
     repeat == Repeat.None || repeatUntil == null || occurrencesBetween(startDate, repeatUntil).isNotEmpty()
 
+/** Whether the series itself, before any date was skipped, falls on [date]. */
+fun CalendarEvent.fallsOn(date: LocalDate): Boolean =
+    copy(skippedDates = emptySet()).occurrencesBetween(date, date).any { it.startDate == date }
+
+/**
+ * Where [date] of a series goes when the series is moved so that its occurrence on [from] is on [to]. The third
+ * occurrence stays the third, however long the months between are. Null when a month or year has no such day.
+ */
+fun Repeat.move(date: LocalDate, from: LocalDate, to: LocalDate): LocalDate? = when (this) {
+    Repeat.Monthly -> monthFromIndex(to.yearMonth.index + date.yearMonth.index - from.yearMonth.index).dayOrNull(to.day)
+    Repeat.Yearly -> YearMonth(to.year + date.year - from.year, to.month).dayOrNull(to.day)
+    Repeat.Weekdays -> weekdayFromCount(to.weekdayCount + date.weekdayCount - from.weekdayCount)
+    else -> date.plus(from.daysUntil(to), DateTimeUnit.DAY)
+}
+
+/** The start of a whole series after its occurrence on [from] was moved to [to]. */
+fun CalendarEvent.movedStart(from: LocalDate, to: LocalDate): LocalDate {
+    val step = if (repeat == Repeat.Yearly) DateTimeUnit.YEAR else DateTimeUnit.MONTH
+    // A first month without that day never had an occurrence to show, so the series starts with the next that has one.
+    return repeat.move(startDate, from, to)
+        ?: generateSequence(startDate.yearMonth.firstDay) { it.plus(1, step) }.firstNotNullOf { repeat.move(it, from, to) }
+}
+
+/** Counts Mondays to Fridays. Saturday and Sunday count as the Monday after them. */
+private val LocalDate.weekdayCount: Int
+    get() {
+        val days = toEpochDays().toInt() + 3
+        return days.floorDiv(7) * 5 + minOf(days.mod(7), 5)
+    }
+
+private fun weekdayFromCount(count: Int): LocalDate =
+    LocalDate.fromEpochDays(count.floorDiv(5) * 7 + count.mod(5) - 3)
+
 private fun CalendarEvent.startDatesOverlapping(from: LocalDate, to: LocalDate): Sequence<LocalDate> {
     val first = maxOf(startDate, from.minus(spanDays, DateTimeUnit.DAY))
     val last = if (repeat == Repeat.None) minOf(startDate, to) else minOf(repeatUntil ?: to, to)
