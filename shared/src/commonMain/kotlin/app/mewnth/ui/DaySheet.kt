@@ -70,66 +70,68 @@ fun DaySheet(state: CalendarState, pack: ThemePack, locale: LocaleInfo, date: Lo
     val sticker = contents.stickers[date]
     val colors = MaterialTheme.colorScheme
 
-    Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(locale.number(date.day), style = MaterialTheme.typography.displayLarge, color = colors.primary)
-            Text(locale.longDate(date), style = MaterialTheme.typography.titleMedium)
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(locale.number(date.day), style = MaterialTheme.typography.displayLarge, color = colors.primary)
+                Text(locale.longDate(date), style = MaterialTheme.typography.titleMedium)
+            }
+            if (sticker != null) StickerImage(sticker.image, state.app.themes, Modifier.size(96.dp))
         }
-        if (sticker != null) StickerImage(sticker.image, state.app.themes, Modifier.size(96.dp))
-    }
 
-    Column(
-        Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (occurrences.isEmpty()) {
-            Text(
-                stringResource(Res.string.day_empty),
-                Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.onSurfaceVariant,
-            )
-        }
-        occurrences.forEach { occurrence ->
-            val own = occurrence.source is Occurrence.Source.Mewnth
-            OccurrenceRow(occurrence, date, locale, if (own) ({ state.sheet = Sheet.Editor(date, occurrence) }) else null)
-        }
-    }
-
-    Button({ state.sheet = Sheet.Editor(date) }, Modifier.padding(horizontal = 24.dp).fillMaxWidth().heightIn(min = 50.dp)) {
-        Text(stringResource(Res.string.new_event))
-    }
-
-    Row(
-        Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp).heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(Res.string.stickers), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-        if (sticker != null) {
-            TextButton({ scope.launch { state.app.events.removeSticker(date) } }) {
-                Text(stringResource(Res.string.remove_sticker))
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (occurrences.isEmpty()) {
+                Text(
+                    stringResource(Res.string.day_empty),
+                    Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            occurrences.forEach { occurrence ->
+                val own = occurrence.source is Occurrence.Source.Mewnth
+                OccurrenceRow(occurrence, date, locale, if (own) ({ state.sheet = Sheet.Editor(date, occurrence) }) else null)
             }
         }
-    }
-    val stickers = remember(pack.id) { state.app.themes.stickers(pack) }
-    LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        items(stickers, key = { it }) { image ->
-            val chosen = sticker?.image == image
-            StickerImage(
-                image,
-                state.app.themes,
-                Modifier.size(66.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .border(2.dp, if (chosen) colors.primary else Color.Transparent, MaterialTheme.shapes.small)
-                    .clickable {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        scope.launch {
-                            state.app.events.placeSticker(PlacedSticker(date, image, Random.nextInt(-12, 13).toFloat()))
+
+        Button({ state.sheet = Sheet.Editor(date) }, Modifier.padding(horizontal = 24.dp).fillMaxWidth().heightIn(min = 50.dp)) {
+            Text(stringResource(Res.string.new_event))
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp).heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(Res.string.stickers), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            if (sticker != null) {
+                TextButton({ scope.launch { state.app.events.removeSticker(date) } }) {
+                    Text(stringResource(Res.string.remove_sticker))
+                }
+            }
+        }
+        val stickers = remember(pack.id) { state.app.themes.stickers(pack) }
+        LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(stickers, key = { it }) { image ->
+                val chosen = sticker?.image == image
+                StickerImage(
+                    image,
+                    state.app.themes,
+                    Modifier.size(66.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .border(2.dp, if (chosen) colors.primary else Color.Transparent, MaterialTheme.shapes.small)
+                        .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                            scope.launch {
+                                state.app.events.placeSticker(PlacedSticker(date, image, Random.nextInt(-12, 13).toFloat()))
+                            }
                         }
-                    }
-                    .semantics { contentDescription = stickerName(image) }
-                    .padding(4.dp),
-            )
+                        .semantics { contentDescription = stickerName(image) }
+                        .padding(4.dp),
+                )
+            }
         }
     }
 }

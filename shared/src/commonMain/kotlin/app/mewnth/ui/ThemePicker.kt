@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,7 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -59,58 +60,88 @@ fun ThemePicker(state: CalendarState, locale: LocaleInfo, onClose: () -> Unit) {
     val month = state.deck.month
     val shown = themes.pack(themes.ids[pager.currentPage])
 
-    Text(
-        stringResource(Res.string.themes),
-        Modifier.padding(horizontal = 24.dp),
-        style = MaterialTheme.typography.headlineSmall,
-    )
-    HorizontalPager(
-        state = pager,
-        modifier = Modifier.fillMaxWidth().height(480.dp).padding(top = 12.dp),
-        contentPadding = PaddingValues(horizontal = 58.dp),
-        pageSpacing = 14.dp,
-    ) { index ->
-        val pack = remember(index) { themes.pack(themes.ids[index]) }
-        val occurrences = remember(month, contents.events, state.deviceMonths) { state.occurrences(month) }
-        val scene = rememberScene(
-            month, pack, themes, locale, settings.weekStart ?: locale.firstDayOfWeek, state.today, occurrences, contents.stickers,
-        )
-        ThemePreview(
-            pack, scene, themes,
-            Modifier.fillMaxSize()
-                .clip(MaterialTheme.shapes.extraLarge)
-                .clickable { scope.launch { pager.animateScrollToPage(index) } }
-                .semantics { contentDescription = pack.name },
-        )
+    val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 560.dp
+
+    Column {
+        if (!short) {
+            Text(
+                stringResource(Res.string.themes),
+                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        }
+        // The preview takes the height that is left, so the button below it can always be reached.
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 480.dp),
+            contentPadding = PaddingValues(horizontal = 58.dp),
+            pageSpacing = 14.dp,
+        ) { index ->
+            val pack = remember(index) { themes.pack(themes.ids[index]) }
+            val occurrences = remember(month, contents.events, state.deviceMonths) { state.occurrences(month) }
+            val scene = rememberScene(
+                month, pack, themes, locale, settings.weekStart ?: locale.firstDayOfWeek, state.today, occurrences, contents.stickers,
+            )
+            ThemePreview(
+                pack, scene, themes,
+                Modifier.fillMaxSize()
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .clickable { scope.launch { pager.animateScrollToPage(index) } }
+                    .semantics { contentDescription = pack.name },
+            )
+        }
+        if (!short) PageDots(themes.ids.size, pager.currentPage)
+        val use = @Composable { modifier: Modifier ->
+            val inUse = shown.id == settings.themeId
+            Button(
+                onClick = {
+                    state.app.settings.setTheme(shown.id)
+                    onClose()
+                },
+                enabled = !inUse,
+                modifier = modifier.heightIn(min = 50.dp),
+            ) {
+                Text(if (inUse) stringResource(Res.string.theme_in_use) else stringResource(Res.string.theme_use, shown.name))
+            }
+        }
+        if (short) {
+            Row(
+                Modifier.padding(start = 58.dp, end = 58.dp, top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ThemeName(shown, TextAlign.Start, Modifier.weight(1f))
+                use(Modifier)
+            }
+        } else {
+            ThemeName(shown, TextAlign.Center, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp))
+            use(Modifier.padding(horizontal = 24.dp).fillMaxWidth())
+        }
     }
+}
+
+@Composable
+private fun PageDots(count: Int, current: Int) {
+    val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().padding(top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        repeat(themes.ids.size) { index ->
-            val colors = MaterialTheme.colorScheme
-            Box(Modifier.size(7.dp).background(if (index == pager.currentPage) colors.primary else colors.outlineVariant, CircleShape))
-        }
+        repeat(count) { Box(Modifier.size(7.dp).background(if (it == current) colors.primary else colors.outlineVariant, CircleShape)) }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(shown.name, style = MaterialTheme.typography.titleLarge)
+}
+
+@Composable
+private fun ThemeName(pack: ThemePack, align: TextAlign, modifier: Modifier) {
+    Column(modifier) {
+        Text(pack.name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = align)
         Text(
-            shown.tagline,
+            pack.tagline,
+            Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
+            textAlign = align,
         )
-    }
-    val inUse = shown.id == settings.themeId
-    Button(
-        onClick = {
-            state.app.settings.setTheme(shown.id)
-            onClose()
-        },
-        enabled = !inUse,
-        modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth().heightIn(min = 50.dp),
-    ) {
-        Text(if (inUse) stringResource(Res.string.theme_in_use) else stringResource(Res.string.theme_use, shown.name))
     }
 }
 

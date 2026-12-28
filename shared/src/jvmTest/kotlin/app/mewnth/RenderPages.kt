@@ -41,6 +41,10 @@ class RenderPages {
         shot("sheet-day", "doodle", january) { it.sheet = Sheet.Day(LocalDate(2027, 1, 14)) }
         shot("sheet-editor", "peekaboo", january) { it.sheet = Sheet.Editor(LocalDate(2027, 1, 14)) }
         shot("sheet-themes", "riso", january) { it.sheet = Sheet.Themes }
+        for (screen in Screen.All.filter { it.name in listOf("landscape", "narrow") }) {
+            shot("sheet-themes-${screen.name}", "riso", january, screen = screen) { it.sheet = Sheet.Themes }
+            shot("sheet-day-${screen.name}", "doodle", january, screen = screen) { it.sheet = Sheet.Day(LocalDate(2027, 1, 14)) }
+        }
         shot("sheet-settings", "meadow", january) { it.sheet = Sheet.Settings }
         for (theme in listOf("doodle", "meadow", "peekaboo", "riso", "pantry")) {
             shot("tray-$theme", theme, YearMonth(2027, 5)) { it.openStickerTray() }
