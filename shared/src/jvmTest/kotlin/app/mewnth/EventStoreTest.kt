@@ -123,6 +123,18 @@ class EventStoreTest {
     }
 
     @Test
+    fun aDeletedFebruaryIsRememberedWhileTheSeriesIsOnThe31st() = runBlocking {
+        val tenth = LocalDate(2027, 1, 10)
+        val last = LocalDate(2027, 1, 31)
+        app.events.save(monthly(tenth))
+        app.events.delete(stored().single(), LocalDate(2027, 2, 10), SeriesScope.This)
+        app.events.save(monthly(last), stored().single(), tenth, SeriesScope.All)
+        assertEquals(listOf(last, LocalDate(2027, 3, 31)), dates(LocalDate(2027, 1, 1), LocalDate(2027, 4, 30)))
+        app.events.save(monthly(tenth), stored().single(), last, SeriesScope.All)
+        assertEquals(listOf(tenth, LocalDate(2027, 3, 10), LocalDate(2027, 4, 10)), dates(LocalDate(2027, 1, 1), LocalDate(2027, 4, 30)))
+    }
+
+    @Test
     fun movingAYearlySeriesToALeapDayAndBackLosesNothing() = runBlocking {
         val yearly = { date: LocalDate -> monthly(date).copy(repeat = Repeat.Yearly) }
         app.events.save(yearly(LocalDate(2027, 2, 10)))
