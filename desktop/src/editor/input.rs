@@ -4,7 +4,7 @@ use gpui::{
     UTF16Selection, Window, fill, point, px, size,
 };
 use std::ops::Range;
-use unicode_bidi::BidiInfo;
+use unicode_bidi::{BidiInfo, Level};
 use unicode_segmentation::UnicodeSegmentation;
 
 struct Cluster {
@@ -19,11 +19,12 @@ impl Cluster {
         text: &str,
         width: Pixels,
         glyphs: impl Iterator<Item = (usize, Pixels)>,
+        base: Option<Level>,
     ) -> Vec<Self> {
         if text.is_ascii() {
             return Vec::new();
         }
-        let bidi = BidiInfo::new(text, None);
+        let bidi = BidiInfo::new(text, base);
         if !bidi.has_rtl() {
             return Vec::new();
         }
@@ -77,7 +78,11 @@ struct Layout {
 
 impl Layout {
     fn offset(&self, index: usize) -> Pixels {
-        for trailing in [self.trailing, !self.trailing] {
+        self.offset_at(index, self.trailing)
+    }
+
+    fn offset_at(&self, index: usize, affinity: bool) -> Pixels {
+        for trailing in [affinity, !affinity] {
             for cluster in &self.clusters {
                 let (byte, x) = cluster.edge(trailing);
                 if byte == index {
@@ -88,13 +93,41 @@ impl Layout {
         self.shaped.x_for_index(index)
     }
 
+    fn cluster_at(&self, x: Pixels) -> Option<&Cluster> {
+        self.clusters
+            .iter()
+            .find(|c| x < c.right)
+            .or_else(|| self.clusters.last())
+    }
+
     fn hit(&self, x: Pixels) -> (usize, bool) {
         let x = x - self.bounds.left() + self.scroll;
-        let Some(last) = self.clusters.last() else {
+        let Some(cluster) = self.cluster_at(x) else {
             return (self.shaped.closest_index_for_x(x), false);
         };
-        let cluster = self.clusters.iter().find(|c| x < c.right).unwrap_or(last);
         let trailing = (x > (cluster.left + cluster.right) / 2.) != cluster.rtl;
+        (cluster.edge(trailing).0, trailing)
+    }
+
+    fn byte_under(&self, x: Pixels) -> usize {
+        let x = x - self.bounds.left() + self.scroll;
+        self.cluster_at(x)
+            .map(|c| c.bytes.start)
+            .or_else(|| self.shaped.index_for_x(x))
+            .unwrap_or_else(|| self.shaped.len().saturating_sub(1))
+    }
+
+    fn visual_step(&self, index: usize, affinity: bool, left: bool) -> (usize, bool) {
+        let x = self.offset_at(index, affinity);
+        let next = if left {
+            self.clusters.iter().rev().find(|c| c.left < x)
+        } else {
+            self.clusters.iter().find(|c| c.right > x)
+        };
+        let Some(cluster) = next else {
+            return (index, affinity);
+        };
+        let trailing = left == cluster.rtl;
         (cluster.edge(trailing).0, trailing)
     }
 
@@ -203,6 +236,19 @@ impl Line {
     }
 
     pub fn navigate(&mut self, key: &str, extend: bool, word: bool) {
+        if !word
+            && !extend
+            && self.head == self.anchor
+            && matches!(key, "left" | "right")
+            && let Some(layout) = &self.layout
+            && !layout.clusters.is_empty()
+            && layout.shaped.text.as_ref() == self.text
+        {
+            let (index, affinity) = layout.visual_step(self.head, self.trailing, key == "left");
+            self.move_to(index, false);
+            self.trailing = affinity;
+            return;
+        }
         let next = match key {
             "home" => 0,
             "end" => self.text.len(),
@@ -291,12 +337,16 @@ impl Line {
         if clicks >= 3 {
             self.select_all();
         } else if clicks == 2
-            && let Some((i, word)) = self
+            && let Some(layout) = &self.layout
+        {
+            let byte = layout.byte_under(x);
+            if let Some((i, word)) = self
                 .text
                 .split_word_bound_indices()
-                .find(|(i, word)| i + word.len() > index.min(self.text.len().saturating_sub(1)))
-        {
-            self.select(i..i + word.len());
+                .find(|(i, word)| i + word.len() > byte)
+            {
+                self.select(i..i + word.len());
+            }
         } else {
             self.move_to(index, extend);
             self.trailing = trailing;
@@ -332,6 +382,7 @@ impl Line {
                 .iter()
                 .flat_map(|run| run.glyphs.iter())
                 .map(|g| (g.index, g.position.x)),
+            cfg!(windows).then(Level::ltr),
         );
         let mut layout = Layout {
             shaped,
@@ -540,7 +591,7 @@ mod tests {
     use super::*;
 
     fn bidi_layout(text: &str, visual_indices: &[usize]) -> Layout {
-        Layout {
+        let mut layout = Layout {
             shaped: ShapedLine::default(),
             bounds: Bounds::default(),
             scroll: px(0.),
@@ -551,9 +602,50 @@ mod tests {
                     .iter()
                     .enumerate()
                     .map(|(i, &index)| (index, px(10. * i as f32))),
+                Some(Level::ltr()),
             ),
             trailing: false,
+        };
+        layout.shaped.text = text.to_owned().into();
+        layout
+    }
+
+    #[test]
+    fn plain_arrows_step_visually_while_delete_uses_logical_graphemes() {
+        let mut line = Line::new("aאבb".into());
+        line.layout = Some(bidi_layout(&line.text, &[0, 3, 1, 5]));
+        for (key, positions) in [
+            ("left", [30., 20., 10., 0.]),
+            ("right", [10., 20., 30., 40.]),
+        ] {
+            for expected in positions {
+                line.navigate(key, false, false);
+                let x = line
+                    .layout
+                    .as_ref()
+                    .unwrap()
+                    .offset_at(line.head, line.trailing);
+                assert_eq!(x, px(expected));
+            }
         }
+        line.navigate("left", false, false);
+        line.erase(true, false);
+        assert_eq!(line.text, "aאb");
+    }
+
+    #[test]
+    fn double_click_uses_the_hit_glyph_not_its_trailing_insertion_point() {
+        let mut line = Line::new("ab שלום cd".into());
+        line.layout = Some(bidi_layout(&line.text, &[0, 1, 2, 9, 7, 5, 3, 11, 12, 13]));
+        line.point_at(px(31.), false, 2);
+        assert_eq!(line.selected(), "שלום");
+    }
+
+    #[test]
+    fn directwrite_uses_a_left_to_right_paragraph_for_neutral_spaces() {
+        let layout = bidi_layout("שלום abc", &[6, 4, 2, 0, 8, 9, 10, 11]);
+        assert_eq!(layout.hit(px(41.)), (8, false));
+        assert_eq!(layout.hit(px(49.)), (9, true));
     }
 
     #[test]
