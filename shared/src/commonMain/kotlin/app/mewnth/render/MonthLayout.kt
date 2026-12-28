@@ -14,7 +14,14 @@ import app.mewnth.theme.MonthStyle
  * [sideBySide] has its art on the left, and its dates on the right with the toolbar below them.
  */
 @Immutable
-data class PageRoom(val page: Size, val clear: Rect, val sideBySide: Boolean) {
+data class PageRoom(
+    val page: Size,
+    val clear: Rect,
+    val sideBySide: Boolean,
+    /** Navigation buttons on the left and at the foot of the window. A gesture handle needs no room. */
+    val buttonsLeft: Float = 0f,
+    val buttonsBottom: Float = 0f,
+) {
     companion object {
         /** Wide windows are split, as long as half of one is at least [leastHalf] wide. */
         fun splits(page: Size, leastHalf: Float = 0f): Boolean =
@@ -47,7 +54,7 @@ interface MonthLayout {
     fun DrawScope.paintOverArt(scene: MonthScene, geometry: PageGeometry) = Unit
 
     /** Whether the page is light where the status bar sits on it. */
-    fun isLightAtTop(style: MonthStyle, art: ArtFacts): Boolean = suitsDarkIcons(style.paper)
+    fun isLightAtTop(style: MonthStyle, art: ArtFacts, sideBySide: Boolean): Boolean = suitsDarkIcons(style.paper)
 }
 
 fun layoutFor(kind: LayoutKind): MonthLayout = when (kind) {

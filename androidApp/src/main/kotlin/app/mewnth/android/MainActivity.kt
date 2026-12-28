@@ -2,10 +2,11 @@ package app.mewnth.android
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
@@ -21,7 +22,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The default leaves a pale or dark sheet behind the navigation buttons on Android 8 and 9.
+        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
         (application as MewnthApplication).permissions.attach(this)
         state = CalendarState(mewnth)
         if (savedInstanceState == null) open(intent)
@@ -51,7 +53,6 @@ class MainActivity : ComponentActivity() {
 
     /** The page shows through both bars, so their icons follow the page and not the phone's dark theme. */
     private fun matchSystemBars(bars: SystemBars) {
-        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = bars.lightAtTop
             isAppearanceLightNavigationBars = bars.lightAtBottom

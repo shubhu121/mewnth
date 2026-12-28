@@ -119,15 +119,15 @@ fun App(
     val type = rememberTypeCase(app.themes, pack)
     val facing by remember(state) { derivedStateOf { state.deck.monthAt(state.deck.position.value.roundToInt()) } }
     val page = pack.style(facing)
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val sideBySide = PageRoom.splits(window.toSize(), with(density) { LeastToolbarWidth.toPx() })
     val bars = SystemBars(
-        lightAtTop = layoutFor(pack.layout).isLightAtTop(page, app.themes.artFacts(pack, facing)),
+        lightAtTop = layoutFor(pack.layout).isLightAtTop(page, app.themes.artFacts(pack, facing), sideBySide),
         // The sticker tray covers the foot of the page, and follows the phone's dark theme.
         lightAtBottom = if (state.stickerTrayOpen) !dark else suitsDarkIcons(page.paper),
     )
     LaunchedEffect(bars) { onSystemBars(bars) }
-    val window = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
-    val sideBySide = PageRoom.splits(window.toSize(), with(density) { LeastToolbarWidth.toPx() })
     val foot = Modifier.fillMaxWidth(if (sideBySide) 0.5f else 1f)
     var trayHeight by remember { mutableStateOf(0.dp) }
     val belowPage by animateDpAsState(

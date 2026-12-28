@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -189,7 +191,14 @@ fun MonthDeck(
         }
         // While a window is being resized it can be too small to hold a page at all.
         if (clear.width < 1f || clear.height < 1f) return@BoxWithConstraints
-        val room = PageRoom(desk, clear, PageRoom.splits(desk, with(density) { LeastToolbarWidth.toPx() }))
+        val buttons = WindowInsets.tappableElement
+        val room = PageRoom(
+            page = desk,
+            clear = clear,
+            sideBySide = PageRoom.splits(desk, with(density) { LeastToolbarWidth.toPx() }),
+            buttonsLeft = buttons.getLeft(density, direction).toFloat(),
+            buttonsBottom = buttons.getBottom(density).toFloat(),
+        )
 
         // Only seen while a page is off the pile, and above the card of a stand.
         Spacer(

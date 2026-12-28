@@ -45,7 +45,7 @@ internal fun DrawScope.paintTitleTreatment(scene: MonthScene, room: Rect, type: 
             LetterMove(color = if (index % 2 == 0) accent else ink, turn = if (index == 1) -8f else 0f)
         }
         6 -> letters(type, font, name, box, base, 28 * unit) { _, t ->
-            LetterMove(lift = 8 * unit * (1 - (2 * t - 1) * (2 * t - 1)), turn = 22f * (t - 0.5f), color = accent)
+            LetterMove(lift = 8 * unit * (1 - (2 * t - 1) * (2 * t - 1)) - 2 * unit, turn = 22f * (t - 0.5f), color = accent)
         }
         7 -> withTransform({ rotate(-7f, box.center) }) {
             letter(type.fit(name, font, 28 * unit, box.width), box.center.x, base - unit, accent, Anchor.Center)

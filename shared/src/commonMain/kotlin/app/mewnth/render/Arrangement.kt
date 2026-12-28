@@ -89,7 +89,10 @@ internal fun arrange(room: PageRoom, art: ArtRoom, titleHeight: Float, rows: Int
     }
 }
 
-/** A window wider than it is tall: art on one side, dates on the other. */
+/**
+ * A window wider than it is tall: art on one side, dates on the other. The system draws all the icons of a bar in one
+ * color, so art stops short of a bar that would lie half on it and half on the paper.
+ */
 private fun arrangeSideBySide(room: PageRoom, art: ArtRoom, titleHeight: Float): Bands {
     val clear = room.clear
     val middle = clear.center.x
@@ -98,7 +101,7 @@ private fun arrangeSideBySide(room: PageRoom, art: ArtRoom, titleHeight: Float):
     val u = minOf(dates.width / 100, dates.height / (titleHeight + HeaderHeight + 5 * 11f))
     val title = titleHeight * u
     return Bands(
-        art = if (art.bleeds) Rect(0f, 0f, middle, room.page.height) else Rect(clear.left + inset, clear.top, middle - inset, clear.bottom),
+        art = if (art.bleeds) Rect(room.buttonsLeft, clear.top, middle, room.page.height - room.buttonsBottom) else Rect(clear.left + inset, clear.top, middle - inset, clear.bottom),
         title = Rect(dates.left, dates.top, dates.right, dates.top + title),
         dates = Rect(dates.left, dates.top + title, dates.right, dates.bottom),
         unit = u,

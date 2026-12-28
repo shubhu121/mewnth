@@ -70,7 +70,8 @@ object PostcardLayout : MonthLayout {
         )
     }
 
-    override fun isLightAtTop(style: MonthStyle, art: ArtFacts): Boolean = art.topLight > 0.55f
+    override fun isLightAtTop(style: MonthStyle, art: ArtFacts, sideBySide: Boolean): Boolean =
+        if (sideBySide) suitsDarkIcons(style.paper) else art.topLight > 0.55f
 
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
         drawRect(scene.style.paper)
@@ -91,8 +92,8 @@ object PostcardLayout : MonthLayout {
 
     /** A breath of light or shade behind the clock, because skies and leaves are busy. */
     override fun DrawScope.paintOverArt(scene: MonthScene, geometry: PageGeometry) {
-        if (geometry.topBar <= 0f) return
-        val shade = if (isLightAtTop(scene.style, scene.art)) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.36f)
+        if (geometry.topBar <= 0f || geometry.art.top > 0f) return
+        val shade = if (isLightAtTop(scene.style, scene.art, sideBySide = false)) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.36f)
         val height = geometry.topBar * 1.5f
         drawRect(
             Brush.verticalGradient(listOf(shade, shade.copy(alpha = 0f)), endY = height),
@@ -126,14 +127,14 @@ object StandLayout : MonthLayout {
         )
     }
 
-    override fun isLightAtTop(style: MonthStyle, art: ArtFacts): Boolean = suitsDarkIcons(style.backdrop)
+    override fun isLightAtTop(style: MonthStyle, art: ArtFacts, sideBySide: Boolean): Boolean = suitsDarkIcons(style.backdrop)
 
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
         val card = geometry.paper
         drawRect(scene.style.paper, card.topLeft, card.size)
         if (geometry.grid.top < card.top) {
             val left = geometry.title.left - geometry.title.width * 0.05f
-            drawRect(scene.style.paper, Offset(left, 0f), Size(geometry.page.width - left, card.top + 1f))
+            drawRect(scene.style.paper, Offset(left, geometry.topBar), Size(geometry.page.width - left, card.top + 1f - geometry.topBar))
         }
         val box = geometry.title
         val size = minOf(box.height * 0.44f, box.width * 0.115f)
@@ -160,7 +161,8 @@ object SplitLayout : MonthLayout {
         )
     }
 
-    override fun isLightAtTop(style: MonthStyle, art: ArtFacts): Boolean = art.topLight > 0.55f
+    override fun isLightAtTop(style: MonthStyle, art: ArtFacts, sideBySide: Boolean): Boolean =
+        if (sideBySide) suitsDarkIcons(style.paper) else art.topLight > 0.55f
 
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
         paintTornFibres(geometry.page.width)
