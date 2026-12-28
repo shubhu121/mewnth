@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,8 +38,10 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import app.mewnth.data.ThemeLibrary
 import app.mewnth.platform.LocaleInfo
 import app.mewnth.render.MonthScene
@@ -60,21 +65,26 @@ fun ThemePicker(state: CalendarState, locale: LocaleInfo, onClose: () -> Unit) {
     val month = state.deck.month
     val shown = themes.pack(themes.ids[pager.currentPage])
 
-    val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 560.dp
-
-    Column {
-        if (!short) {
-            Text(
-                stringResource(Res.string.themes),
-                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
-                style = MaterialTheme.typography.headlineSmall,
-            )
+    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+    val short = window.height < 560.dp
+    val use = @Composable { modifier: Modifier ->
+        val inUse = shown.id == settings.themeId
+        Button(
+            onClick = {
+                state.app.settings.setTheme(shown.id)
+                onClose()
+            },
+            enabled = !inUse,
+            modifier = modifier.heightIn(min = 50.dp),
+        ) {
+            Text(if (inUse) stringResource(Res.string.theme_in_use) else stringResource(Res.string.theme_use, shown.name))
         }
-        // The preview takes the height that is left, so the button below it can always be reached.
+    }
+    val previews = @Composable { modifier: Modifier, margin: Dp ->
         HorizontalPager(
             state = pager,
-            modifier = Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 480.dp),
-            contentPadding = PaddingValues(horizontal = 58.dp),
+            modifier = modifier,
+            contentPadding = PaddingValues(horizontal = margin),
             pageSpacing = 14.dp,
         ) { index ->
             val pack = remember(index) { themes.pack(themes.ids[index]) }
@@ -90,33 +100,32 @@ fun ThemePicker(state: CalendarState, locale: LocaleInfo, onClose: () -> Unit) {
                     .semantics { contentDescription = pack.name },
             )
         }
+    }
+
+    if (short && window.width >= 480.dp) {
+        // Lying on its side, a phone has no height to spare under the preview, so the button goes beside it.
+        Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            previews(Modifier.weight(1f).heightIn(max = 360.dp), 24.dp)
+            Column(Modifier.width(200.dp).verticalScroll(rememberScrollState())) {
+                ThemeName(shown, TextAlign.Start, showTagline = true, Modifier.fillMaxWidth())
+                use(Modifier.padding(top = 10.dp).fillMaxWidth())
+            }
+        }
+        return
+    }
+    Column {
+        if (!short) {
+            Text(
+                stringResource(Res.string.themes),
+                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        }
+        // The preview takes the height that is left, so the button below it can always be reached.
+        previews(Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 480.dp), 58.dp)
         if (!short) PageDots(themes.ids.size, pager.currentPage)
-        val use = @Composable { modifier: Modifier ->
-            val inUse = shown.id == settings.themeId
-            Button(
-                onClick = {
-                    state.app.settings.setTheme(shown.id)
-                    onClose()
-                },
-                enabled = !inUse,
-                modifier = modifier.heightIn(min = 50.dp),
-            ) {
-                Text(if (inUse) stringResource(Res.string.theme_in_use) else stringResource(Res.string.theme_use, shown.name))
-            }
-        }
-        if (short) {
-            Row(
-                Modifier.padding(start = 58.dp, end = 58.dp, top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ThemeName(shown, TextAlign.Start, Modifier.weight(1f))
-                use(Modifier)
-            }
-        } else {
-            ThemeName(shown, TextAlign.Center, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp))
-            use(Modifier.padding(horizontal = 24.dp).fillMaxWidth())
-        }
+        ThemeName(shown, TextAlign.Center, showTagline = !short, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp))
+        use(Modifier.padding(horizontal = 24.dp).fillMaxWidth())
     }
 }
 
@@ -132,10 +141,10 @@ private fun PageDots(count: Int, current: Int) {
 }
 
 @Composable
-private fun ThemeName(pack: ThemePack, align: TextAlign, modifier: Modifier) {
+private fun ThemeName(pack: ThemePack, align: TextAlign, showTagline: Boolean, modifier: Modifier) {
     Column(modifier) {
         Text(pack.name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleLarge, textAlign = align)
-        Text(
+        if (showTagline) Text(
             pack.tagline,
             Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodyMedium,

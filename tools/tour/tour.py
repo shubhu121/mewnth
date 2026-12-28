@@ -258,7 +258,9 @@ def place_widgets():
     """Places the three widgets from the launcher's own list, the way a person does."""
     for title in ("Today", "Coming up", "Month"):
         home()
-        shell(f"input swipe {WIDTH // 2} {int(HEIGHT * 0.45)} {WIDTH // 2} {int(HEIGHT * 0.45)} 1500")
+        # An empty spot: above the dock, right of the one icon, and below the widgets placed so far.
+        spot = f"{int(WIDTH * 0.75)} {int(HEIGHT * 0.75)}"
+        shell(f"input swipe {spot} {spot} 1500")
         time.sleep(2)
         tap("Widgets")
         time.sleep(2)
