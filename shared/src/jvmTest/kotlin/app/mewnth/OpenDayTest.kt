@@ -45,6 +45,7 @@ class OpenDayTest {
         ImageComposeScene(540, 1200, Density(1.3f)) { App(state) }.use { scene ->
             scene.run(0, 2500)
             assertEquals(YearMonth(2026, 11), state.deck.month)
+            assertEquals(Sheet.Day(LocalDate(2026, 11, 30)), state.sheet)
         }
     }
 }

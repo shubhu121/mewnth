@@ -198,7 +198,15 @@ fun MonthDeck(
         )
 
         val currentClick by rememberUpdatedState(onDayClick)
-        val pages = (state.anchor - 2..state.anchor + 2).map { page ->
+        // The page being read comes first: it opens the app alone, and its art is the first to load.
+        var ready by remember { mutableIntStateOf(1) }
+        LaunchedEffect(Unit) {
+            while (ready < PageOffsets.size) {
+                withFrameNanos { }
+                ready++
+            }
+        }
+        val pages = PageOffsets.take(ready).map { state.anchor + it }.map { page ->
             key(page) {
                 val scene = sceneFor(state.monthAt(page))
                 val geometry = remember(layout, clear, scene.grid.rows, scene.monthNumber, rightToLeft) {
@@ -207,7 +215,7 @@ fun MonthDeck(
                 PageOnDeck(page, scene, geometry)
             }
         }
-        val currentPage by rememberUpdatedState(pages[2])
+        val currentPage by rememberUpdatedState(pages.first())
         LaunchedEffect(Unit) {
             themes.image("${pack.id}/${currentPage.scene.style.art}", currentPage.geometry.art.width.roundToInt())
             withFrameNanos { }
@@ -265,6 +273,8 @@ fun MonthDeck(
         }
     }
 }
+
+private val PageOffsets = listOf(0, 1, -1, 2, -2)
 
 private data class PageOnDeck(val number: Int, val scene: MonthScene, val geometry: PageGeometry)
 

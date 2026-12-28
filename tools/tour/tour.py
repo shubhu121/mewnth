@@ -82,6 +82,12 @@ def open_app(link=None):
     time.sleep(3)
 
 
+def reinstall():
+    """Android restarts an open app by itself after an update, so wait for that before opening it again."""
+    adb("install", "-r", APK, check=True)
+    time.sleep(12)
+
+
 def fresh_app():
     shell(f"am force-stop {PACKAGE}")
     open_app()
@@ -127,7 +133,7 @@ def launch():
 
 
 def update_keeps_events():
-    adb("install", "-r", APK, check=True)
+    reinstall()
     open_app(f"mewnth://day/{today}")
     find("Dentist", wait=30)
     shot("app-day-after-update")
@@ -201,6 +207,7 @@ def choose_theme(name):
 
 
 def phone_calendar():
+    fresh_app()
     sync = "caller_is_syncadapter=true&account_name=demo&account_type=LOCAL"
     shell(
         f"content insert --uri 'content://com.android.calendar/calendars?{sync}' --bind account_name:s:demo "
@@ -217,7 +224,7 @@ def phone_calendar():
     tap("Settings")
     tap("Calendars on this phone")
     shot("app-calendar-permission")
-    tap("(Allow|While using the app)")
+    tap("(?i)(allow|while using the app)")
     time.sleep(2)
     shot("app-settings")
     shell("input keyevent KEYCODE_BACK")
@@ -227,6 +234,17 @@ def phone_calendar():
     shell("input keyevent KEYCODE_BACK")
 
 
+def scroll_to(pattern):
+    for _ in range(8):
+        try:
+            if find(pattern, wait=2)[1] < HEIGHT * 0.85:
+                return
+        except LookupError:
+            pass
+        shell(f"input swipe {WIDTH // 2} {int(HEIGHT * 0.8)} {WIDTH // 2} {int(HEIGHT * 0.5)} 400")
+        time.sleep(1)
+
+
 def place_widgets():
     """Places the three widgets from the launcher's own list, the way a person does."""
     for title in ("Today", "Coming up", "Month"):
@@ -234,28 +252,19 @@ def place_widgets():
         shell(f"input swipe {WIDTH // 2} {int(HEIGHT * 0.45)} {WIDTH // 2} {int(HEIGHT * 0.45)} 1500")
         time.sleep(2)
         tap("Widgets")
+        time.sleep(2)
+        tap("Search")
+        shell("input text Mewnth")
         time.sleep(3)
-        for _ in range(12):
-            try:
-                x, y = find("Mewnth", wait=2)
-                if y < HEIGHT * 0.88:
-                    break
-            except LookupError:
-                pass
-            shell(f"input swipe {WIDTH // 2} {int(HEIGHT * 0.8)} {WIDTH // 2} {int(HEIGHT * 0.45)} 400")
-            time.sleep(1)
-        shell(f"input tap {x} {y}")
-        time.sleep(3)
-        for _ in range(5):
-            try:
-                find(f"{title}.*", wait=2)
-                break
-            except LookupError:
-                shell(f"input swipe {WIDTH // 2} {int(HEIGHT * 0.8)} {WIDTH // 2} {int(HEIGHT * 0.5)} 400")
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(1)
+        shot(f"widget-search-{title.lower().replace(' ', '-')}")
+        scroll_to(f"{title} widget.*")
+        tap(f"{title} widget.*")
+        time.sleep(1)
         shot(f"widget-picker-{title.lower().replace(' ', '-')}")
-        tap(f"{title}.*")
-        tap("Add.*")
-        time.sleep(4)
+        tap("(?i)add( widget)?")
+        time.sleep(5)
     home()
     time.sleep(8)
     shot("home-widgets")
@@ -263,6 +272,7 @@ def place_widgets():
 
 
 def every_theme():
+    fresh_app()
     for name in ("Doodle", "Meadow", "Peekaboo", "Riso", "Pantry"):
         open_app()
         if name == "Doodle":

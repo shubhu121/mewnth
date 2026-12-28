@@ -2,8 +2,10 @@ package app.mewnth.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,35 +117,39 @@ private fun TraySticker(image: String, themes: ThemeLibrary, hand: StickerHand, 
         themes,
         Modifier.size(76.dp)
             .onGloballyPositioned { origin = it.positionInRoot() }
-            .graphicsLayer {
-                alpha = if (inHand) 0.25f else 1f
-                scaleX = if (picked) 1.14f else 0.94f
-                scaleY = scaleX
-                rotationZ = if (picked) -8f else 0f
-            }
             .pointerInput(image) {
-                detectVerticalDragGestures(
-                    onDragStart = {
-                        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                        hand.picked = null
-                        hand.position = origin + it
-                        hand.dragged = image
-                    },
-                    onDragEnd = {
-                        drop(image, hand.position)
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    awaitVerticalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() } ?: return@awaitEachGesture
+                    haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                    hand.picked = null
+                    hand.dragged = image
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            // A quick release can be further along than the last move, so it counts too.
+                            hand.position = origin + change.position
+                            if (!change.pressed) {
+                                drop(image, hand.position)
+                                break
+                            }
+                            change.consume()
+                        }
+                    } finally {
                         hand.dragged = null
-                    },
-                    onDragCancel = { hand.dragged = null },
-                    onVerticalDrag = { change, _ ->
-                        change.consume()
-                        hand.position = origin + change.position
-                    },
-                )
+                    }
+                }
             }
             .pointerInput(image) { detectTapGestures { toggle() } }
             .semantics {
                 contentDescription = stickerName(image)
                 onClick { toggle(); true }
+            }
+            .graphicsLayer {
+                alpha = if (inHand) 0.25f else 1f
+                scaleX = if (picked) 1.14f else 0.94f
+                scaleY = scaleX
+                rotationZ = if (picked) -8f else 0f
             },
     )
 }
