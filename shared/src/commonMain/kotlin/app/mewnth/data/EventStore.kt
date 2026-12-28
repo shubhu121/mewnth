@@ -136,11 +136,17 @@ class EventStore(platform: Platform, scope: CoroutineScope) {
         mewnthQueries.skipDate(id, date.toEpochDays())
     }
 
-    /** A new way of repeating keeps the old start, unless only a new one leads to the date on screen. */
+    /**
+     * A new way of repeating starts as early as it can while still leading to the date on screen. When it never falls
+     * on that date, like weekdays on a Saturday, it keeps the old start.
+     */
     private fun CalendarEvent.repeatingLike(event: CalendarEvent, occurrence: LocalDate): CalendarEvent {
-        val shifted = firstDate(notAfter = occurrence).plus(occurrence.daysUntil(event.startDate), DateTimeUnit.DAY)
-        val needsNewStart = event.fallsOn(event.startDate) && !event.copy(startDate = shifted).fallsOn(event.startDate)
-        return event.copy(startDate = if (needsNewStart) event.startDate else shifted)
+        val oldStart = if (repeatDay == null) startDate else firstDate(notAfter = occurrence)
+        val shifted = oldStart.plus(occurrence.daysUntil(event.startDate), DateTimeUnit.DAY)
+        val start = generateSequence(shifted) { it.plus(1, DateTimeUnit.DAY) }
+            .takeWhile { it <= event.startDate }
+            .firstOrNull { event.copy(startDate = it).fallsOn(event.startDate) }
+        return event.copy(startDate = start ?: shifted)
     }
 
     private fun MewnthDatabase.endSeriesBefore(event: CalendarEvent, date: LocalDate) {

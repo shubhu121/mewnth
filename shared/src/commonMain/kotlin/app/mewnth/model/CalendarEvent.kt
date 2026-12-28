@@ -78,7 +78,7 @@ fun CalendarEvent.happens(): Boolean =
 fun CalendarEvent.fallsOn(date: LocalDate): Boolean =
     copy(skippedDates = emptySet()).occurrencesBetween(date, date).any { it.startDate == date }
 
-/** The first date the series shows, before any was skipped. A weekday series can start on a weekend, for one. */
+/** The first date the series shows, before any was skipped. */
 fun CalendarEvent.firstDate(notAfter: LocalDate): LocalDate =
     copy(skippedDates = emptySet()).occurrencesBetween(startDate, notAfter).firstOrNull()?.startDate ?: startDate
 
