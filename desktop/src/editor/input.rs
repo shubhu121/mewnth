@@ -4,26 +4,127 @@ use gpui::{
     UTF16Selection, Window, fill, point, px, size,
 };
 use std::ops::Range;
+use unicode_bidi::BidiInfo;
 use unicode_segmentation::UnicodeSegmentation;
+
+struct Cluster {
+    bytes: Range<usize>,
+    left: Pixels,
+    right: Pixels,
+    rtl: bool,
+}
+
+impl Cluster {
+    fn visual_order(
+        text: &str,
+        width: Pixels,
+        glyphs: impl Iterator<Item = (usize, Pixels)>,
+    ) -> Vec<Self> {
+        if text.is_ascii() {
+            return Vec::new();
+        }
+        let bidi = BidiInfo::new(text, None);
+        if !bidi.has_rtl() {
+            return Vec::new();
+        }
+        let starts: Vec<_> = text.grapheme_indices(true).map(|(i, _)| i).collect();
+        let mut clusters: Vec<_> = glyphs
+            .filter(|(index, _)| *index < text.len())
+            .map(|(index, x)| {
+                let start = starts[starts.partition_point(|&byte| byte <= index) - 1];
+                Self {
+                    bytes: start..text.len(),
+                    left: x,
+                    right: width,
+                    rtl: bidi.levels[start].is_rtl(),
+                }
+            })
+            .collect();
+        clusters.sort_by_key(|c| (c.bytes.start, c.left));
+        clusters.dedup_by_key(|c| c.bytes.start);
+        for i in 1..clusters.len() {
+            clusters[i - 1].bytes.end = clusters[i].bytes.start;
+        }
+        clusters.sort_by_key(|c| c.left);
+        for i in 1..clusters.len() {
+            clusters[i - 1].right = clusters[i].left;
+        }
+        clusters
+    }
+
+    fn edge(&self, trailing: bool) -> (usize, Pixels) {
+        let index = if trailing {
+            self.bytes.end
+        } else {
+            self.bytes.start
+        };
+        let x = if trailing != self.rtl {
+            self.right
+        } else {
+            self.left
+        };
+        (index, x)
+    }
+}
 
 struct Layout {
     shaped: ShapedLine,
     bounds: Bounds<Pixels>,
     scroll: Pixels,
+    clusters: Vec<Cluster>,
+    trailing: bool,
 }
 
 impl Layout {
-    fn x(&self, index: usize) -> Pixels {
-        self.bounds.left() - self.scroll + self.shaped.x_for_index(index)
+    fn offset(&self, index: usize) -> Pixels {
+        for trailing in [self.trailing, !self.trailing] {
+            for cluster in &self.clusters {
+                let (byte, x) = cluster.edge(trailing);
+                if byte == index {
+                    return x;
+                }
+            }
+        }
+        self.shaped.x_for_index(index)
     }
 
-    fn rect(&self, range: Range<usize>) -> Bounds<Pixels> {
-        let start = self.x(range.start);
-        let end = self.x(range.end);
-        Bounds::new(
-            point(start.min(end), self.bounds.top()),
-            size((end - start).abs().max(px(1.5)), self.bounds.size.height),
-        )
+    fn hit(&self, x: Pixels) -> (usize, bool) {
+        let x = x - self.bounds.left() + self.scroll;
+        let Some(last) = self.clusters.last() else {
+            return (self.shaped.closest_index_for_x(x), false);
+        };
+        let cluster = self.clusters.iter().find(|c| x < c.right).unwrap_or(last);
+        let trailing = (x > (cluster.left + cluster.right) / 2.) != cluster.rtl;
+        (cluster.edge(trailing).0, trailing)
+    }
+
+    fn rects(&self, range: Range<usize>) -> Vec<Bounds<Pixels>> {
+        let rect = |start: Pixels, end: Pixels| {
+            Bounds::new(
+                point(
+                    self.bounds.left() - self.scroll + start.min(end),
+                    self.bounds.top(),
+                ),
+                size((end - start).abs().max(px(1.5)), self.bounds.size.height),
+            )
+        };
+        if range.is_empty() || self.clusters.is_empty() {
+            return vec![rect(self.offset(range.start), self.offset(range.end))];
+        }
+        let mut result: Vec<Bounds<Pixels>> = Vec::new();
+        for c in &self.clusters {
+            if c.bytes.start < range.end && c.bytes.end > range.start {
+                let span = rect(c.left, c.right);
+                if let Some(last) = result.last_mut()
+                    && span.left() <= last.right()
+                {
+                    *last = last.union(&span);
+                } else {
+                    result.push(span);
+                }
+            }
+        }
+        result
     }
 }
 
@@ -31,6 +132,7 @@ pub(super) struct Line {
     pub text: String,
     anchor: usize,
     head: usize,
+    trailing: bool,
     pub marked: Option<Range<usize>>,
     layout: Option<Layout>,
 }
@@ -62,6 +164,7 @@ impl Line {
         Self {
             anchor: text.len(),
             head: text.len(),
+            trailing: true,
             text,
             marked: None,
             layout: None,
@@ -84,6 +187,7 @@ impl Line {
     fn select(&mut self, range: Range<usize>) {
         self.anchor = range.start;
         self.head = range.end;
+        self.trailing = true;
     }
 
     pub fn select_all(&mut self) {
@@ -91,6 +195,7 @@ impl Line {
     }
 
     fn move_to(&mut self, index: usize, extend: bool) {
+        self.trailing = index > self.head;
         if !extend {
             self.anchor = index;
         }
@@ -160,29 +265,27 @@ impl Line {
         }
     }
 
-    fn index_at(&self, x: Pixels) -> Option<usize> {
+    fn index_at(&self, x: Pixels) -> Option<(usize, bool)> {
         let layout = self.layout.as_ref()?;
         if self.text.is_empty() {
-            return Some(0);
+            return Some((0, false));
         }
         if layout.shaped.text.as_ref() != self.text {
             return None;
         }
-        let index = layout
-            .shaped
-            .closest_index_for_x(x - layout.bounds.left() + layout.scroll);
+        let (index, trailing) = layout.hit(x);
         if index >= self.text.len() {
-            return Some(self.text.len());
+            return Some((self.text.len(), trailing));
         }
         self.text
             .grapheme_indices(true)
             .rev()
             .find(|(i, _)| *i <= index)
-            .map(|(i, _)| i)
+            .map(|(i, _)| (i, trailing))
     }
 
     pub fn point_at(&mut self, x: Pixels, extend: bool, clicks: usize) {
-        let Some(index) = self.index_at(x) else {
+        let Some((index, trailing)) = self.index_at(x) else {
             return;
         };
         if clicks >= 3 {
@@ -196,6 +299,7 @@ impl Line {
             self.select(i..i + word.len());
         } else {
             self.move_to(index, extend);
+            self.trailing = trailing;
         }
     }
 
@@ -220,26 +324,38 @@ impl Line {
                 .text_system()
                 .shape_line(text.to_owned().into(), font_size, &[run], None);
         let width = (bounds.size.width - px(2.)).max(px(0.));
-        let mut scroll = px(0.);
-        if accent.is_some() && !empty {
-            let caret = shaped.x_for_index(self.head);
-            let previous = self.layout.as_ref().map_or(px(0.), |layout| layout.scroll);
-            scroll = previous
-                .min(caret)
-                .max(caret - width)
-                .min((shaped.width() - width).max(px(0.)));
-        }
-        let layout = Layout {
+        let clusters = Cluster::visual_order(
+            text,
+            shaped.width(),
+            shaped
+                .runs
+                .iter()
+                .flat_map(|run| run.glyphs.iter())
+                .map(|g| (g.index, g.position.x)),
+        );
+        let mut layout = Layout {
             shaped,
             bounds,
-            scroll,
+            scroll: px(0.),
+            clusters,
+            trailing: self.trailing,
         };
+        if accent.is_some() && !empty {
+            let caret = layout.offset(self.head);
+            let previous = self.layout.as_ref().map_or(px(0.), |layout| layout.scroll);
+            layout.scroll = previous
+                .min(caret)
+                .max(caret - width)
+                .min((layout.shaped.width() - width).max(px(0.)));
+        }
         if let Some(ink) = accent
             && self.head != self.anchor
         {
-            window.paint_quad(fill(layout.rect(self.selection()), ink.opacity(0.22)));
+            for rect in layout.rects(self.selection()) {
+                window.paint_quad(fill(rect, ink.opacity(0.22)));
+            }
         }
-        let origin = point(bounds.left() - scroll, bounds.top());
+        let origin = point(bounds.left() - layout.scroll, bounds.top());
         let _ = layout.shaped.paint(
             origin,
             bounds.size.height,
@@ -250,13 +366,14 @@ impl Line {
         );
         if let Some(ink) = accent {
             if let Some(marked) = self.marked.clone() {
-                let mut underline = layout.rect(marked);
-                underline.origin.y = bounds.bottom() - px(2.);
-                underline.size.height = px(1.);
-                window.paint_quad(fill(underline, ink));
+                for mut underline in layout.rects(marked) {
+                    underline.origin.y = bounds.bottom() - px(2.);
+                    underline.size.height = px(1.);
+                    window.paint_quad(fill(underline, ink));
+                }
             }
             if self.head == self.anchor {
-                window.paint_quad(fill(layout.rect(self.selection()), ink));
+                window.paint_quad(fill(layout.rects(self.selection())[0], ink));
             }
         }
         self.layout = Some(layout);
@@ -380,19 +497,26 @@ impl EntityInputHandler for EventEditor {
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
         let line = self.active_line()?;
-        Some(line.layout.as_ref()?.rect(byte_range(&line.text, range)))
+        line.layout
+            .as_ref()?
+            .rects(byte_range(&line.text, range))
+            .into_iter()
+            .reduce(|a, b| a.union(&b))
     }
 
     fn selection_bounds_for_range(
         &mut self,
         range: Range<usize>,
-        bounds: Bounds<Pixels>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
+        _: Bounds<Pixels>,
+        _: &mut Window,
+        _: &mut Context<Self>,
     ) -> Vec<Bounds<Pixels>> {
-        self.bounds_for_range(range, bounds, window, cx)
-            .into_iter()
-            .collect()
+        let Some(line) = self.active_line() else {
+            return Vec::new();
+        };
+        line.layout.as_ref().map_or_else(Vec::new, |layout| {
+            layout.rects(byte_range(&line.text, range))
+        })
     }
 
     fn character_index_for_point(
@@ -403,13 +527,58 @@ impl EntityInputHandler for EventEditor {
     ) -> Option<usize> {
         let line = self.active_line()?;
         line.layout.as_ref()?.bounds.localize(&point)?;
-        Some(line.text[..line.index_at(point.x)?].encode_utf16().count())
+        Some(
+            line.text[..line.index_at(point.x)?.0]
+                .encode_utf16()
+                .count(),
+        )
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bidi_layout(text: &str, visual_indices: &[usize]) -> Layout {
+        Layout {
+            shaped: ShapedLine::default(),
+            bounds: Bounds::default(),
+            scroll: px(0.),
+            clusters: Cluster::visual_order(
+                text,
+                px(10. * visual_indices.len() as f32),
+                visual_indices
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &index)| (index, px(10. * i as f32))),
+            ),
+            trailing: false,
+        }
+    }
+
+    #[test]
+    fn rtl_carets_hit_the_logical_start_at_the_right_edge() {
+        let layout = bidi_layout("שלום", &[6, 4, 2, 0]);
+        assert_eq!(layout.hit(px(42.)), (0, false));
+        assert_eq!(layout.hit(px(-2.)), (8, true));
+        assert_eq!(layout.offset(0), px(40.));
+        assert_eq!(layout.offset(8), px(0.));
+        assert_eq!(layout.offset(2), px(30.));
+    }
+
+    #[test]
+    fn mixed_titles_retain_visual_affinity_and_disjoint_selections() {
+        let mut layout = bidi_layout("aאבb", &[0, 3, 1, 5]);
+        assert_eq!(layout.hit(px(9.)), (1, true));
+        assert_eq!(layout.hit(px(29.)), (1, false));
+        assert_eq!(layout.offset(1), px(30.));
+        layout.trailing = true;
+        assert_eq!(layout.offset(1), px(10.));
+        let selected = layout.rects(0..3);
+        assert_eq!(selected.len(), 2);
+        assert_eq!(selected[0].right(), px(10.));
+        assert_eq!(selected[1].left(), px(20.));
+    }
 
     #[test]
     fn arrows_and_erase_respect_grapheme_clusters_and_reversed_selections() {

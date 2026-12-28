@@ -7,6 +7,34 @@ fn date(value: &str) -> NaiveDate {
 }
 
 #[test]
+fn stale_windows_cannot_overwrite_or_delete_a_newer_edit() {
+    let dir = tempdir().unwrap();
+    let mut first = Store::open_in(dir.path()).unwrap();
+    let mut second = Store::open_in(dir.path()).unwrap();
+    let day = date("2028-02-29");
+    let mut draft = EventDraft::all_day(day, "Drawing class");
+    draft.minutes = Some((540, 600));
+    first.save_event(None, &draft).unwrap();
+    let original = second.load(day, day).unwrap().events.remove(0);
+    draft.minutes = Some((600, 660));
+    first.edit_event(&original, Some(&draft)).unwrap();
+    let mut stale = original.draft.clone();
+    stale.title = "Life drawing".into();
+    assert!(matches!(
+        second.edit_event(&original, Some(&stale)),
+        Err(Error::ChangedEvent)
+    ));
+    assert!(matches!(
+        second.edit_event(&original, None),
+        Err(Error::ChangedEvent)
+    ));
+    let current = second.load(day, day).unwrap().events.remove(0);
+    assert_eq!(current.draft, draft);
+    second.edit_event(&current, None).unwrap();
+    assert!(first.load(day, day).unwrap().events.is_empty());
+}
+
+#[test]
 fn create_move_edit_and_delete_survive_reopens_without_reusing_ids() {
     let dir = tempdir().unwrap();
     let path = dir.path().join("Mewnth Desk 夏");

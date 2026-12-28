@@ -18,6 +18,19 @@ impl EventDraft {
             minutes: Some((540, 600)),
         }
     }
+
+    pub fn at(date: NaiveDate, minute: Option<u16>) -> Self {
+        let mut draft = Self::new(date);
+        if let Some(start) = minute {
+            let start = start.min(1438);
+            draft.minutes = Some((start, suggested_end(start)));
+        }
+        draft
+    }
+}
+
+fn suggested_end(start: u16) -> u16 {
+    start.saturating_add(60).min(1439)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,7 +61,7 @@ impl Form {
                 Line::new(clock(start)),
                 Line::new(clock(end)),
             ],
-            suggest_end: draft.id.is_none() && end == start.saturating_add(60),
+            suggest_end: draft.id.is_none() && end == suggested_end(start),
             original: draft,
         }
     }
@@ -76,7 +89,7 @@ impl Form {
             && self.suggest_end
             && let Some(start) = self.time(Start)
         {
-            *self.line_mut(End) = Line::new(clock((start + 60).min(1439)));
+            *self.line_mut(End) = Line::new(clock(suggested_end(start)));
         }
     }
 
@@ -232,6 +245,17 @@ mod tests {
         assert_eq!(saved.title, "午茶  with María");
         assert_eq!(saved.minutes, None);
         assert_eq!(saved.date, draft().date.succ_opt().unwrap());
+    }
+
+    #[test]
+    fn last_hour_still_suggests_an_end_until_the_user_overrides_it() {
+        let mut form = Form::new(EventDraft::at(draft().date, Some(1380)));
+        assert_eq!(form.time(End), Some(1439));
+        form.step(Start, false);
+        assert_eq!(form.time(End), Some(1425));
+        form.step(End, false);
+        form.step(Start, true);
+        assert_eq!(form.time(End), Some(1410));
     }
 
     #[test]

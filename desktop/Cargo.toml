@@ -16,6 +16,7 @@ desk-art = { path = "crates/desk-art" }
 desk-core = { path = "crates/desk-core" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+unicode-bidi = "0.3"
 unicode-segmentation = "1"
 
 [dev-dependencies]

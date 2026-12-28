@@ -19,6 +19,8 @@ pub enum Error {
     UnsupportedDatabase(i32),
     #[error("Event {0} no longer exists")]
     MissingEvent(i64),
+    #[error("This event changed in another window. Copy your changes, then cancel and reopen it.")]
+    ChangedEvent,
     #[error("{0}")]
     Invalid(&'static str),
 }

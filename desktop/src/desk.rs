@@ -5,7 +5,7 @@ use crate::{
     ui::{Calendar, Face, Intent},
 };
 use chrono::{Datelike, Local, Timelike};
-use desk_core::{Agenda, DateCursor, NaiveDate, Period, Sticker, Store};
+use desk_core::{Agenda, DateCursor, Event, NaiveDate, Period, Sticker, Store};
 use gpui::{
     Context, Entity, Role, Subscription, Task, Window, div, image_cache, prelude::*, px,
     retain_all, rgb, rgba,
@@ -15,14 +15,14 @@ use std::time::Duration;
 struct Editing {
     view: Entity<EventEditor>,
     _subscription: Subscription,
-    note: String,
+    original: Option<Event>,
 }
 
 enum Change {
     Theme(&'static str),
     Sticker(NaiveDate, Option<Sticker>),
-    Save(Option<i64>, desk_core::EventDraft),
-    Delete(i64),
+    Save(Option<Event>, desk_core::EventDraft),
+    Delete(Event),
 }
 
 impl Change {
@@ -30,8 +30,16 @@ impl Change {
         match self {
             Self::Theme(id) => store.set_theme(id)?,
             Self::Sticker(date, sticker) => store.set_sticker(date, sticker.as_ref())?,
-            Self::Delete(id) => store.delete_event(id)?,
-            Self::Save(id, draft) => return Ok(Some((draft.start, store.save_event(id, &draft)?))),
+            Self::Delete(event) => store.edit_event(&event, None)?,
+            Self::Save(original, draft) => {
+                let id = if let Some(event) = original {
+                    store.edit_event(&event, Some(&draft))?;
+                    event.id
+                } else {
+                    store.save_event(None, &draft)?
+                };
+                return Ok(Some((draft.start, id)));
+            }
         }
         Ok(None)
     }
@@ -148,12 +156,7 @@ impl Desk {
                 self.commit(Change::Sticker(day, sticker), window, cx);
             }
             Intent::NewEvent { date, minute } => {
-                let mut draft = EventDraft::new(*date);
-                if let Some(start) = minute {
-                    let start = (*start).min(1438);
-                    draft.minutes = Some((start, (start + 60).min(1439)));
-                }
-                self.open_editor(draft, String::new(), window, cx);
+                self.open_editor(EventDraft::at(*date, *minute), None, window, cx);
             }
             Intent::EditEvent(id) => {
                 if let Some(event) = self
@@ -174,7 +177,7 @@ impl Desk {
                             title: draft.title.clone(),
                             minutes: draft.minutes,
                         },
-                        draft.note.clone(),
+                        Some(event.clone()),
                         window,
                         cx,
                     );
@@ -193,7 +196,7 @@ impl Desk {
     fn open_editor(
         &mut self,
         draft: EventDraft,
-        note: String,
+        original: Option<Event>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -215,7 +218,7 @@ impl Desk {
         self.editor = Some(Editing {
             view,
             _subscription: subscription,
-            note,
+            original,
         });
         cx.notify();
     }
@@ -233,17 +236,26 @@ impl Desk {
         }
         match event {
             EditorEvent::Cancel => self.close_editor(window, cx),
-            EditorEvent::Delete(id) => self.commit(Change::Delete(*id), window, cx),
+            EditorEvent::Delete(id) => {
+                if let Some(original) = &editor.original
+                    && original.id == *id
+                {
+                    self.commit(Change::Delete(original.clone()), window, cx);
+                }
+            }
             EditorEvent::Save(event) => {
-                let id = event.id;
                 let draft = desk_core::EventDraft {
                     title: event.title.clone(),
-                    note: editor.note.clone(),
+                    note: editor
+                        .original
+                        .as_ref()
+                        .map(|e| e.draft.note.clone())
+                        .unwrap_or_default(),
                     start: event.date,
                     end: event.date,
                     minutes: event.minutes,
                 };
-                self.commit(Change::Save(id, draft), window, cx);
+                self.commit(Change::Save(editor.original.clone(), draft), window, cx);
             }
         }
     }
@@ -274,6 +286,12 @@ impl Desk {
                         desk.reload(saved, cx);
                     }
                     Err(error) => {
+                        if matches!(
+                            error,
+                            desk_core::Error::ChangedEvent | desk_core::Error::MissingEvent(_)
+                        ) {
+                            desk.reload(None, cx);
+                        }
                         if let Some(editor) = &desk.editor {
                             cx.focus_view(&editor.view, window);
                         }

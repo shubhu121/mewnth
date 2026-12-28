@@ -1,6 +1,6 @@
 use std::{fs::DirBuilder, path::Path, time::Duration};
 
-use rusqlite::{Connection, Row, TransactionBehavior, params};
+use rusqlite::{Connection, Row, Transaction, TransactionBehavior, params};
 
 use crate::{Agenda, Error, Event, EventDraft, NaiveDate, Result, Sticker, Weekday};
 
@@ -111,6 +111,28 @@ impl Store {
             )?;
             Ok(insert.insert(params![draft.title, draft.note, start, end, from, to])?)
         }
+    }
+
+    pub fn edit_event(&self, original: &Event, replacement: Option<&EventDraft>) -> Result<()> {
+        let tx = Transaction::new_unchecked(&self.db, TransactionBehavior::Immediate)?;
+        let current = tx
+            .prepare(
+                "SELECT id, title, note, start_day, end_day, start_minute, end_minute
+                 FROM events WHERE id = ?1",
+            )?
+            .query_and_then([original.id], read_event)?
+            .next()
+            .ok_or(Error::MissingEvent(original.id))??;
+        if current != *original {
+            return Err(Error::ChangedEvent);
+        }
+        if let Some(draft) = replacement {
+            self.save_event(Some(original.id), draft)?;
+        } else {
+            self.delete_event(original.id)?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     pub fn delete_event(&self, id: i64) -> Result<()> {
