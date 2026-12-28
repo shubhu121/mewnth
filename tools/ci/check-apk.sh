@@ -42,15 +42,16 @@ for launch in 1 2; do
     echo "Cold start $launch"
     adb shell am start -S -W -n app.mewnth/.android.MainActivity
     deadline=$((SECONDS + 90))
+    screen="no fresh dump"
     while true; do
         adb shell rm -f /sdcard/mewnth.xml
         if timeout 15 adb shell uiautomator dump /sdcard/mewnth.xml &&
-            timeout 10 adb exec-out cat /sdcard/mewnth.xml | grep -F 'content-desc="New event"' >/dev/null; then
-            break
+            screen=$(timeout 10 adb exec-out cat /sdcard/mewnth.xml | python3 "$(dirname "$0")/launch-screen.py"); then
+            if [[ "$screen" == calendar ]]; then break; fi
+            echo "Waiting for calendar: $screen"
         fi
         if (( SECONDS > deadline )); then
-            adb logcat -b crash -d
-            echo "The calendar did not open"
+            echo "The calendar did not open (last screen: $screen)"
             exit 1
         fi
         sleep 2
@@ -60,7 +61,7 @@ for launch in 1 2; do
 done
 crashes=$(adb logcat -b crash -b events -d -s AndroidRuntime:E am_crash:I am_anr:I)
 if grep -Eq '(Process: |am_(crash|anr).*[, ])app\.mewnth([, :]|$)' <<< "$crashes"; then
-    echo "$crashes"
+    echo "Mewnth crashed or stopped responding"
     exit 1
 fi
 sha256sum --check <<< "$checksum"
