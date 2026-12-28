@@ -44,7 +44,14 @@ jobs:
       - name: Build the Windows x64 release
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:GPUI_SHADERS_DIR) { throw 'Precompiled shaders are not permitted in this check.' }
           cargo build --locked --release --bin mewnth-desk
+          $shaders = @(Get-ChildItem target/release/build -Recurse -Filter '*.cso' -File |
+            Where-Object FullName -like '*gpui_renderer_d3d11*')
+          if ($shaders.Count -ne 16 -or ($shaders | Where-Object Length -eq 0)) {
+            throw 'Expected all 16 nonempty GPUI 0.3.0 Direct3D shader objects.'
+          }
+          Write-Host "Compiled $($shaders.Count) Direct3D shader objects."
           $hash = (Get-FileHash target/release/mewnth-desk.exe -Algorithm SHA256).Hash
           "MEWNTH_BUILD_SHA256=$hash" >> $env:GITHUB_ENV
           "Built $env:GITHUB_SHA for Windows x64. Executable SHA-256: $hash" |

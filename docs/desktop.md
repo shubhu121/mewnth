@@ -1,10 +1,10 @@
-# Mewnth Desk on Windows
+# Mewnth Desk
 
 Build the native Rust + GPUI calendar from a full checkout. The artwork, fonts
 and their licenses come from `shared/src/commonMain/composeResources/files/themes`
 at build time. Leave that directory in place. No mobile toolchain is needed.
 
-## Run from source
+## Run on Windows
 
 On Windows 11 x64, install [rustup](https://rustup.rs/) and the
 [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/)
@@ -54,7 +54,8 @@ The color check catches a blank surface, not layout defects.
 
 **Mewnth Desk on Windows** runs on same-repository pull requests that change
 desktop code, theme resources or these checks. It uses read-only repository
-permissions. The run summary records the tested commit, executable SHA-256
+permissions. It builds the 16 Direct3D shaders from source and checks that
+none is empty. The run summary records the tested commit, executable SHA-256
 and, on a successful launch, the window report. On a PR the tested commit is
 the proposed merge. The check rejects a binary that changed after the build.
 No executable or screenshot is uploaded.
@@ -66,3 +67,38 @@ but a usable desktop and renderer are not guaranteed. If launch fails, the
 workflow fails. A successful build or a Linux screenshot is **not** evidence
 of a Windows launch. Reproduce on an interactive Windows 11 machine and inspect
 the frame before claiming Windows UI coverage.
+
+## Linux development
+
+Use a live X11 or Wayland session and a Vulkan driver. On Ubuntu 24.04 the
+prerequisites include `build-essential`, `pkg-config`, `libfontconfig-dev`,
+`libfreetype-dev`, `libxkbcommon-dev`, `libxkbcommon-x11-dev`, `libxcb-xkb-dev`,
+`libx11-xcb-dev`, `libwayland-dev` and `libvulkan1`. Mesa's software Vulkan
+driver is available in `mesa-vulkan-drivers` if there is no hardware adapter.
+From the repository root with rustup installed:
+
+```sh
+cd desktop
+rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --release --workspace
+cargo run --locked --release
+```
+
+## Local data and licensing
+
+The desktop app uses its own SQLite database. On Windows it is
+`Mewnth Desk\desk.sqlite3` under the user's Local App Data folder. On Linux
+it is `$XDG_DATA_HOME/mewnth-desk/desk.sqlite3`, normally
+`~/.local/share/mewnth-desk/desk.sqlite3`. For an isolated Linux test, run
+`XDG_DATA_HOME="$(mktemp -d)" cargo run --locked --release`. Local calendar
+dates and times do not shift with the time zone. There is no phone, system
+calendar or network sync.
+
+The original program code is GPL-3.0-only. This does **not** license the
+illustrations, stickers or Mewnth branding for separate reuse. The bundled
+fonts retain their SIL Open Font License 1.1 notices (`OFL-*.txt` in the
+theme folders). GPUI and other dependencies retain their own licenses.
+Check the repository notices and the resolved Cargo dependencies before
+redistributing a build.
