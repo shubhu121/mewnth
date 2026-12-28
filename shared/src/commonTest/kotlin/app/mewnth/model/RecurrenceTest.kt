@@ -94,13 +94,14 @@ class RecurrenceTest {
             for (from in dates) {
                 val to = from.plus(days, DateTimeUnit.DAY)
                 if (repeat == Repeat.Weekdays && to.dayOfWeek.isoDayNumber > 5) continue
-                val start = before.movedStart(from, to)
-                val after = event(start, repeat)
-                assertTrue(after.fallsOn(to), "$repeat $from to $to starts $start")
-                for (date in dates) repeat.move(date, from, to)?.let {
-                    assertTrue(after.fallsOn(it), "$repeat $date became $it when $from moved to $to")
+                val after = before.moved(from, to)
+                assertTrue(after.fallsOn(to), "$repeat $from to $to starts ${after.startDate}")
+                for (date in dates) {
+                    val place = repeat.move(date, from, to)
+                    val hasDay = repeat !in listOf(Repeat.Monthly, Repeat.Yearly) || place.day == to.day
+                    assertEquals(hasDay, after.fallsOn(place), "$repeat $date became $place when $from moved to $to")
                 }
-                assertEquals(to, repeat.move(from, from, to))
+                assertEquals(before, after.moved(to, from), "$repeat $from to $to and back")
             }
         }
     }

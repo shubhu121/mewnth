@@ -8,7 +8,8 @@ CREATE TABLE event (
     end_minute INTEGER,
     repeat TEXT NOT NULL,
     repeat_until INTEGER,
-    reminder_minutes INTEGER
+    reminder_minutes INTEGER,
+    repeat_day INTEGER
 );
 
 CREATE TABLE skipped_date (
@@ -27,15 +28,15 @@ events:
 SELECT * FROM event ORDER BY start_day, start_minute;
 
 insertEvent:
-INSERT INTO event(title, note, start_day, start_minute, end_day, end_minute, repeat, repeat_until, reminder_minutes)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO event(title, note, start_day, start_minute, end_day, end_minute, repeat, repeat_until, reminder_minutes, repeat_day)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 lastInsertedId:
 SELECT last_insert_rowid();
 
 updateEvent:
 UPDATE event
-SET title = ?, note = ?, start_day = ?, start_minute = ?, end_day = ?, end_minute = ?, repeat = ?, repeat_until = ?, reminder_minutes = ?
+SET title = ?, note = ?, start_day = ?, start_minute = ?, end_day = ?, end_minute = ?, repeat = ?, repeat_until = ?, reminder_minutes = ?, repeat_day = ?
 WHERE id = ?;
 
 deleteEvent:
