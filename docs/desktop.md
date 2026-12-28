@@ -4,6 +4,16 @@ Build the native Rust + GPUI calendar from a full checkout. The artwork, fonts
 and their licenses come from `shared/src/commonMain/composeResources/files/themes`
 at build time. Leave that directory in place. No mobile toolchain is needed.
 
+Select a date to see its day, or the year to browse all twelve months. Select
+anywhere on a theme card to change the calendar. Stickers belong to their
+dates and keep their original design when you change themes.
+
+Create an event or open one to edit it. The editor supports single-day
+all-day and timed events. Tab and Shift+Tab move between fields. Enter
+dates as `YYYY-MM-DD`; times accept `9:30`, `930` or `2pm`. Use Up/Down
+on the date or time to step by a day or 15 minutes. Ctrl+S saves, Esc
+cancels, and deleting an existing event requires confirmation.
+
 ## Run on Windows
 
 On Windows 11 x64, install [rustup](https://rustup.rs/) and the
