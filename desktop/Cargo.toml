@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "mewnth-desk"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[dependencies]
+gpui = "=0.3.0"
+gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+
+[profile.dev]
+debug = 0
