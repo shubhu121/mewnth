@@ -1,0 +1,56 @@
+name: Mewnth Desk on Windows
+
+on:
+  pull_request:
+    paths:
+      - desktop/**
+      - shared/src/commonMain/composeResources/files/themes/**
+      - tools/desktop/**
+      - .github/workflows/desktop-windows.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desk-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: desktop
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.0-x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up Rust MSVC and the Windows SDK shader compiler
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
+          rustc -vV
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\fxc.exe" -File |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (-not $fxc) { throw 'Install the Windows SDK with x64 fxc.exe.' }
+          Write-Host "Shader compiler: $($fxc.FullName)"
+          "GPUI_FXC_PATH=$($fxc.FullName)" >> $env:GITHUB_ENV
+      - name: Build the Windows x64 release
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo build --locked --release --bin mewnth-desk
+          $hash = (Get-FileHash target/release/mewnth-desk.exe -Algorithm SHA256).Hash
+          "MEWNTH_BUILD_SHA256=$hash" >> $env:GITHUB_ENV
+          "Built $env:GITHUB_SHA for Windows x64. Executable SHA-256: $hash" |
+            Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
+      - name: Test the desktop workspace
+        run: cargo test --locked --release --workspace
+      - name: Verify the live GPUI window
+        timeout-minutes: 2
+        run: ../tools/desktop/smoke-windows.ps1
