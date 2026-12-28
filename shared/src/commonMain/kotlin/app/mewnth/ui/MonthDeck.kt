@@ -429,7 +429,9 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.turnPage
         val finish = onStart()
         val from = state.position.value
         val home = from.roundToInt()
-        var moved = 0f
+        // A busy phone can report half the swipe in its first move, so only the slop is taken off it.
+        val slop = viewConfiguration.touchSlop
+        var moved = travelled.x - travelled.x.coerceIn(-slop, slop)
         fun target() = (from + pages(moved)).coerceIn(home - 1f, home + 1f)
         val finished = drag(started.id) { change ->
             moved += change.positionChange().x
