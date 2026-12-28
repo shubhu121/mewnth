@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         (application as MewnthApplication).permissions.attach(this)
         state = CalendarState(mewnth, lifecycleScope)
         if (savedInstanceState == null) open(intent)
-        setContent { App(state) }
+        setContent { App(state, onPictureShown = ::reportFullyDrawn) }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -246,6 +246,24 @@ def midnight():
     shot("home-after-midnight")
 
 
+def speed_test():
+    """Checks that the on-phone test runs to the end. Its numbers mean nothing on an emulator."""
+    shell(f"am start -n {PACKAGE}/.android.TestResultsActivity")
+    time.sleep(3)
+    shot("speed-test-intro")
+    tap("(?i)(Start the test|Run it again)")
+    time.sleep(60)
+    for _ in range(30):
+        time.sleep(5)
+        try:
+            find("(?i)Run it again", wait=2)
+            break
+        except LookupError:
+            continue
+    time.sleep(2)
+    shot("speed-test-results")
+
+
 def report():
     log = adb("logcat", "-d", timeout=200)
     (OUT / "logcat.txt").write_text(log)
@@ -258,7 +276,7 @@ def report():
 
 shell("settings put global window_animation_scale 1")
 shell("logcat -G 16M")
-for action in (launch, write_events, stickers, turn_pages, phone_calendar, place_widgets, every_theme, tap_widget_day, midnight, report):
+for action in (launch, speed_test, write_events, stickers, turn_pages, phone_calendar, place_widgets, every_theme, tap_widget_day, midnight, report):
     step(action)
 print("failures:", failures)
 sys.exit(1 if failures else 0)

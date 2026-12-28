@@ -33,7 +33,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
         }
-        // The release build, plus logging of start-up and frame times to logcat.
+        // The release build plus a "Mewnth speed test" icon that measures start-up and month turns on the phone itself.
         create("measure") {
             initWith(getByName("release"))
             matchingFallbacks += "release"

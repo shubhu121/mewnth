@@ -1,12 +1,10 @@
 name: Android tour
 
-# Run by hand: builds the app, walks through it on an emulator, and keeps the pictures.
+# Run by hand, or by pushing to tour/android: builds the app, walks through it on an emulator, and keeps the pictures.
 on:
   workflow_dispatch:
-    inputs:
-      image:
-        description: Android system image
-        default: system-images;android-36;google_apis;x86_64
+  push:
+    branches: [tour/android]
 
 permissions:
   contents: read
@@ -32,7 +30,7 @@ jobs:
           yes 2>/dev/null | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "build-tools;37.0.0" >/dev/null || true
           ./gradlew :androidApp:assembleMeasure
       - name: Tour
-        run: tools/tour/emulator.sh "${{ inputs.image }}" androidApp/build/outputs/apk/measure/androidApp-measure.apk tour
+        run: tools/tour/emulator.sh "system-images;android-37.0;google_apis;x86_64" androidApp/build/outputs/apk/measure/androidApp-measure.apk tour
       - uses: actions/upload-artifact@v4
         if: always()
         with:

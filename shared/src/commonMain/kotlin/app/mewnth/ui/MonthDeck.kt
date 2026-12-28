@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -134,6 +135,7 @@ fun MonthDeck(
     margins: PaddingValues = PaddingValues(),
     dim: Float = 0f,
     hitTester: DayHitTester? = null,
+    onPictureShown: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -190,6 +192,11 @@ fun MonthDeck(
             }
         }
         val currentPage by rememberUpdatedState(pages[2])
+        LaunchedEffect(Unit) {
+            themes.image("${pack.id}/${currentPage.scene.style.art}", currentPage.geometry.art.width.roundToInt())
+            withFrameNanos { }
+            onPictureShown()
+        }
         fun dayAt(point: Offset): LocalDate? =
             currentPage.run { geometry.grid.dateAt(scene.grid, point - geometry.page.topLeft) }
 

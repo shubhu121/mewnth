@@ -70,7 +70,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.random.Random
 
 @Composable
-fun App(state: CalendarState) {
+fun App(state: CalendarState, onPictureShown: () -> Unit = {}) {
     val app = state.app
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -110,6 +110,7 @@ fun App(state: CalendarState) {
                 margins = deskMargins(),
                 dim = if (dark) 0.55f else 0f,
                 hitTester = hitTester,
+                onPictureShown = onPictureShown,
             )
             AnimatedVisibility(
                 visible = !state.stickerTrayOpen,
