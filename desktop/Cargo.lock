@@ -746,9 +746,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5431821880927e54cba8ee9780c01a498b96e7ae3e8fc9916bdd85c073c1e8cb"
 dependencies = [
  "iana-time-zone",
- "js-sys",
  "num-traits",
- "wasm-bindgen",
  "windows-link 0.2.1",
 ]
 
@@ -1046,6 +1044,18 @@ dependencies = [
  "quote",
  "rustc_version",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "desk-art"
+version = "0.1.0"
+dependencies = [
+ "image-webp",
+ "proc-macro2",
+ "quote",
+ "serde",
+ "serde_json",
+ "ttf-parser",
 ]
 
 [[package]]
@@ -2981,10 +2991,14 @@ dependencies = [
 name = "mewnth-desk"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
  "chrono",
+ "desk-art",
  "desk-core",
  "gpui",
  "gpui_platform",
+ "tempfile",
+ "unicode-segmentation",
 ]
 
 [[package]]

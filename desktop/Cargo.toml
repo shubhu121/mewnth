@@ -10,10 +10,16 @@ rust-version = "1.100"
 publish = false
 
 [dependencies]
-chrono = "0.4.46"
+async-channel = "2.5"
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+desk-art = { path = "crates/desk-art" }
 desk-core = { path = "crates/desk-core" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+unicode-segmentation = "1"
+
+[dev-dependencies]
+tempfile = "3"
 
 [profile.dev]
 debug = 0
