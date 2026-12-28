@@ -109,7 +109,7 @@ class WidgetPainter(
                 drawRect(style.paper, size = size)
                 imageFit(art, Rect(4 * u, 5 * u, right - 4 * u, bottom - 41 * u))
                 val digits = type.layout(number, type.title, 36 * u)
-                val center = Offset(8 * u + maxOf(digits.size.width.toFloat(), 26 * u) / 2, bottom - 21 * u)
+                val center = Offset(12 * u + maxOf(digits.size.width.toFloat(), 26 * u) / 2, bottom - 23 * u)
                 letter(digits, center.x, center.y + 12.5f * u, style.accent, Anchor.Center)
                 penRing(center, 19 * u, style.todayFill, 2.2f * u)
                 letter(type.fit(weekday, type.title, 17 * u, 40 * u), right - 9 * u, bottom - 21 * u, style.ink, Anchor.End)
@@ -235,19 +235,19 @@ class WidgetPainter(
             }
             LayoutKind.Card, LayoutKind.Strip -> {
                 drawRect(style.paper)
-                imageFit(art, picture.deflate(4 * dp))
+                imageFit(art, if (scene.layout == LayoutKind.Strip) picture.inflate(picture.height * 0.08f) else picture.deflate(4 * dp))
             }
             LayoutKind.Postcard -> {
                 drawRect(style.paper)
                 val window = Path().apply { addRoundRect(RoundRect(picture.deflate(7 * dp), CornerRadius(14 * dp))) }
                 drawContext.canvas.save()
                 drawContext.canvas.clipPath(window)
-                imageCrop(art, picture.deflate(7 * dp))
+                imageCrop(art, picture.deflate(7 * dp), HighBias)
                 drawContext.canvas.restore()
             }
             LayoutKind.Split -> {
                 drawRect(style.paper)
-                imageCrop(art, picture)
+                imageCrop(art, picture, HighBias)
                 translate(picture.left, picture.top) { paintGrain(picture.size) }
             }
         }
@@ -261,6 +261,11 @@ class WidgetPainter(
         letter(title, start, baseline, titleInk, if (scene.rightToLeft) Anchor.End else Anchor.Start)
         letter(year, end, baseline, style.ink, if (scene.rightToLeft) Anchor.Start else Anchor.End)
         paintGrid(scene, monthGrid(size), type)
+    }
+
+    private companion object {
+        /** Faces are in the upper half of the paintings, so a shallow crop keeps more of the top. */
+        const val HighBias = 0.3f
     }
 
     private fun readable(ground: Color, inks: List<Color>): Color =

@@ -9,8 +9,10 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDR
 
 yes 2>/dev/null | sdkmanager --install "$image" emulator platform-tools >/dev/null || true
 echo no | avdmanager create avd --force --name tour --package "$image" --device pixel_7
+sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/tour.avd/config.ini"
+echo 'disk.dataPartition.size=3G' >>"$ANDROID_AVD_HOME/tour.avd/config.ini"
 mkdir -p "$out"
-emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 ${EMULATOR_FLAGS:-} \
+emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -cores 4 ${EMULATOR_FLAGS:-} \
     >"$out/emulator.log" 2>&1 &
 booted() { [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
 deadline=$((SECONDS + ${BOOT_SECONDS:-420}))

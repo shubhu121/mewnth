@@ -76,7 +76,7 @@ struct WidgetPainter {
         default:
             fit(context, CGRect(x: 4 * u, y: 5 * u, width: right - 8 * u, height: bottom - 46 * u))
             let day = resolve(context, number, theme.titleFont(36 * u), style.accent)
-            let center = CGPoint(x: 8 * u + max(width(day), 26 * u) / 2, y: bottom - 21 * u)
+            let center = CGPoint(x: 12 * u + max(width(day), 26 * u) / 2, y: bottom - 23 * u)
             letter(context, day, center.x, center.y + 12.5 * u, .center)
             penRing(context, center, 19 * u, style.todayFill.color, 2.2 * u)
             letter(context, fitted(context, weekday, theme.titleFont, 17 * u, 40 * u, style.ink), right - 9 * u, bottom - 21 * u, .trailing)
@@ -184,9 +184,11 @@ struct WidgetPainter {
         case "postcard":
             var window = context
             window.clip(to: Path(roundedRect: picture.insetBy(dx: 7, dy: 7), cornerRadius: 14))
-            crop(window, picture.insetBy(dx: 7, dy: 7))
+            crop(window, picture.insetBy(dx: 7, dy: 7), bias: 0.3)
         case "split":
-            crop(context, picture)
+            crop(context, picture, bias: 0.3)
+        case "strip":
+            fit(context, picture.insetBy(dx: 0, dy: -picture.height * 0.08))
         default:
             fit(context, picture.insetBy(dx: 4, dy: 4))
         }
@@ -354,16 +356,16 @@ struct WidgetPainter {
         place(context, art, bounds, scale: min(bounds.width / CGFloat(art.width), bounds.height / CGFloat(art.height)))
     }
 
-    private func crop(_ context: GraphicsContext, _ bounds: CGRect) {
+    private func crop(_ context: GraphicsContext, _ bounds: CGRect, bias: CGFloat = 0.5) {
         guard let art else { return }
         var window = context
         window.clip(to: Path(bounds))
-        place(window, art, bounds, scale: max(bounds.width / CGFloat(art.width), bounds.height / CGFloat(art.height)))
+        place(window, art, bounds, scale: max(bounds.width / CGFloat(art.width), bounds.height / CGFloat(art.height)), bias: bias)
     }
 
-    private func place(_ context: GraphicsContext, _ image: CGImage, _ bounds: CGRect, scale: CGFloat) {
+    private func place(_ context: GraphicsContext, _ image: CGImage, _ bounds: CGRect, scale: CGFloat, bias: CGFloat = 0.5) {
         let size = CGSize(width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
-        let origin = CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2)
+        let origin = CGPoint(x: bounds.midX - size.width / 2, y: bounds.minY + (bounds.height - size.height) * bias)
         context.draw(Image(decorative: image, scale: 1), in: CGRect(origin: origin, size: size))
     }
 
