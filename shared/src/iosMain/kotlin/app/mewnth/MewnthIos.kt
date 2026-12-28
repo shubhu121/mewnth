@@ -1,6 +1,9 @@
 package app.mewnth
 
 import androidx.compose.ui.window.ComposeUIViewController
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import app.mewnth.data.CalendarContents
 import app.mewnth.platform.IosPlatform
 import app.mewnth.ui.App
@@ -12,7 +15,6 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.serialization.Serializable
@@ -33,10 +35,17 @@ class MewnthIos(private val writeSnapshot: (String) -> Unit) {
         }
     }
 
-    fun viewController(): UIViewController = ComposeUIViewController { App(state) }
+    fun viewController(): UIViewController = ComposeUIViewController {
+        NavigationBackHandler(
+            state = rememberNavigationEventState(NavigationEventInfo.None),
+            isBackEnabled = state.handlesBack,
+            onBackCompleted = state::back,
+        )
+        App(state)
+    }
 
     fun openDay(date: String) {
-        state.openDay(runCatching { LocalDate.parse(date) }.getOrDefault(state.today))
+        state.openDayLink(date)
     }
 
     fun becameActive() {

@@ -38,12 +38,16 @@ class RenderPages {
     fun sheets() {
         if (asked == null) return
         val january = YearMonth(2027, 1)
-        shot("sheet-day", "doodle", january) { it.sheet = Sheet.Day(LocalDate(2027, 1, 14)) }
+        shot("day", "doodle", january) { it.openDay(LocalDate(2027, 1, 14)) }
+        shot("year", "doodle", january) { it.openYear() }
+        shot("sheet-months", "doodle", january) { it.sheet = Sheet.Months }
+        shot("sheet-stickers", "doodle", january) { it.sheet = Sheet.Stickers(LocalDate(2027, 1, 20)) }
         shot("sheet-editor", "peekaboo", january) { it.sheet = Sheet.Editor(LocalDate(2027, 1, 14)) }
         shot("sheet-themes", "riso", january) { it.sheet = Sheet.Themes }
         for (screen in Screen.All.filter { it.name in listOf("landscape", "narrow") }) {
             shot("sheet-themes-${screen.name}", "riso", january, screen = screen) { it.sheet = Sheet.Themes }
-            shot("sheet-day-${screen.name}", "doodle", january, screen = screen) { it.sheet = Sheet.Day(LocalDate(2027, 1, 14)) }
+            shot("day-${screen.name}", "doodle", january, screen = screen) { it.openDay(LocalDate(2027, 1, 14)) }
+            shot("year-${screen.name}", "doodle", january, screen = screen) { it.openYear() }
         }
         shot("sheet-settings", "meadow", january) { it.sheet = Sheet.Settings }
         for (theme in listOf("doodle", "meadow", "peekaboo", "riso", "pantry")) {

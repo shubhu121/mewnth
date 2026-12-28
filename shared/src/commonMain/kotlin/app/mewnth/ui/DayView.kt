@@ -72,6 +72,7 @@ fun DayView(
     modifier: Modifier = Modifier,
     margins: PaddingValues = WindowInsets.safeDrawing.asPaddingValues(),
     clock: Clock = Clock.System,
+    onBack: () -> Unit = onMonth,
     onPictureShown: () -> Unit = {},
 ) {
     val type = rememberTypeCase(themes, pack)
@@ -105,7 +106,7 @@ fun DayView(
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth()) {
                 DayHeading(
-                    date, scene, type, pack, themes, onMonth, onYear, onStickers, onPictureShown,
+                    date, scene, type, pack, themes, onBack, onMonth, onYear, onStickers, onPictureShown,
                     compact = compact && !wide,
                     modifier = Modifier.fillMaxWidth(if (wide) 0.44f else 1f),
                 )

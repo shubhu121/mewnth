@@ -37,6 +37,8 @@ import app.mewnth.render.imageFit
 import app.mewnth.render.paintSticker
 import app.mewnth.render.penRing
 import app.mewnth.resources.Res
+import app.mewnth.resources.back
+import app.mewnth.resources.show_year
 import app.mewnth.resources.stickers
 import app.mewnth.theme.LayoutKind
 import app.mewnth.theme.ThemePack
@@ -52,6 +54,7 @@ internal fun DayHeading(
     type: TypeCase,
     pack: ThemePack,
     themes: ThemeLibrary,
+    onBack: () -> Unit,
     onMonth: () -> Unit,
     onYear: () -> Unit,
     onStickers: () -> Unit,
@@ -72,38 +75,40 @@ internal fun DayHeading(
         }
         val sticker = scene.stickers[date]
         val label = "${stringResource(Res.string.stickers)}, ${scene.locale.longDate(date)}"
+        val back = stringResource(Res.string.back)
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(
+                Modifier.width(48.dp).fillMaxHeight().clickable(role = Role.Button, onClick = onBack)
+                    .semantics { contentDescription = back },
+            ) {
+                val arrow = 6.dp.toPx()
+                val direction = if (scene.rightToLeft) -1f else 1f
+                val tip = center - Offset(direction * arrow / 2, 0f)
+                for (side in listOf(-1, 1)) {
+                    drawLine(ink, tip, tip + Offset(direction * arrow, side * arrow), 2.5.dp.toPx(), StrokeCap.Round)
+                }
+            }
             Canvas(
                 Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Button, onClick = onMonth)
                     .semantics { contentDescription = scene.monthName },
             ) {
-                val arrow = 6.dp.toPx()
-                val direction = if (scene.rightToLeft) -1f else 1f
-                val tip = Offset(if (scene.rightToLeft) size.width - arrow * 1.8f else arrow * 1.8f, center.y)
-                val width = (size.width - arrow * 5).coerceAtLeast(1f)
-                for (side in listOf(-1, 1)) {
-                    drawLine(ink, tip, tip + Offset(direction * arrow, side * arrow), 2.5.dp.toPx(), StrokeCap.Round)
-                }
+                val width = size.width.coerceAtLeast(1f)
                 val name = if (width < 102.dp.toPx()) scene.locale.shortMonthName(scene.monthNumber) else scene.monthName
                 val title = if (scene.layout == LayoutKind.Split) name.uppercase() else name
                 val font = type.titleOf(scene)
                 val full = (if (compact) 29.dp else 39.dp).toPx()
                 val fitted = minOf(full, full * width / type.layout(title, font, full).size.width.coerceAtLeast(1))
                 val layout = type.fit(title, font, fitted, width)
-                digits(layout, tip + Offset(direction * (arrow * 2.4f + layout.size.width / 2f), 0f), fitted, emphasis)
+                digits(layout, center, fitted, emphasis)
             }
             Canvas(
                 Modifier.width(yearWidth).fillMaxHeight()
-                    .clickable(role = Role.Button, onClick = onYear)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.show_year), onClick = onYear)
                     .semantics { contentDescription = scene.year },
             ) {
                 val scale = minOf(19.dp.toPx(), size.width * 0.27f)
                 val year = type.fit(scene.year, type.grid, scale, size.width * 0.76f)
                 digits(year, center, scale, ink)
-                val tip = center - Offset(0f, scale)
-                for (side in listOf(-1, 1)) {
-                    drawLine(ink, tip, tip + Offset(side * scale * 0.26f, scale * 0.21f), 1.8.dp.toPx(), StrokeCap.Round)
-                }
             }
             Canvas(
                 Modifier.width(artWidth).fillMaxHeight()

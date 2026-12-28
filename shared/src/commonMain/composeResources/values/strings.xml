@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">Mewnth</string>
     <string name="go_to_today">Go to today</string>
+    <string name="back">Back</string>
+    <string name="choose_month">Choose month</string>
+    <string name="show_year">Show year</string>
     <string name="next_month">Next month</string>
     <string name="previous_month">Previous month</string>
     <string name="a11y_today">Today</string>

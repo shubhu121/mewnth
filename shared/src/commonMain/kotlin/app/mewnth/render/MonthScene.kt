@@ -28,6 +28,7 @@ data class MonthScene(
     val marks: Map<LocalDate, Int> = emptyMap(),
     val art: ArtFacts = ArtFacts(),
     val stickers: Map<LocalDate, StickerOnDate> = emptyMap(),
+    val focus: LocalDate? = null,
 ) {
     val monthNumber: Int get() = grid.month.month.number
     val monthName: String get() = locale.monthName(monthNumber)

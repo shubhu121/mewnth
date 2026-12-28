@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import app.mewnth.data.ThemeLibrary
+import app.mewnth.model.yearMonth
 import app.mewnth.platform.LocaleInfo
 import app.mewnth.render.MonthScene
 import app.mewnth.render.PageRoom
@@ -60,7 +61,7 @@ fun ThemePicker(state: CalendarState, locale: LocaleInfo, onClose: () -> Unit) {
     val settings by state.app.settings.state.collectAsState()
     val contents by state.app.events.contents.collectAsState()
     val pager = rememberPagerState(themes.ids.indexOf(settings.themeId).coerceAtLeast(0)) { themes.ids.size }
-    val month = state.deck.month
+    val month = state.nav.focus.yearMonth
     val shown = themes.pack(themes.ids[pager.currentPage])
 
     val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }

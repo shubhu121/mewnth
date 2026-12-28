@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,6 +69,8 @@ import app.mewnth.data.PlacedSticker
 import app.mewnth.data.ThemeLibrary
 import app.mewnth.data.rememberImage
 import app.mewnth.model.MonthGrid
+import app.mewnth.model.index
+import app.mewnth.model.monthFromIndex
 import app.mewnth.model.yearMonth
 import app.mewnth.platform.LocaleInfo
 import app.mewnth.render.MonthScene
@@ -81,6 +84,7 @@ import app.mewnth.resources.new_event
 import app.mewnth.resources.settings
 import app.mewnth.resources.stickers
 import app.mewnth.resources.themes
+import app.mewnth.theme.LayoutKind
 import app.mewnth.theme.MonthStyle
 import app.mewnth.theme.ThemePack
 import kotlinx.coroutines.launch
@@ -108,26 +112,47 @@ fun App(
     val dark = isSystemInDarkTheme()
     val hitTester = remember { DayHitTester() }
     val hand = state.hand
+    var pictureShown by remember(state) { mutableStateOf(false) }
+    val reportPicture = {
+        if (!pictureShown) {
+            pictureShown = true
+            onPictureShown()
+        }
+    }
+    val nav = state.nav
+    val month = nav.focus.yearMonth
+    val inMonth = nav.view == CalendarView.Month
 
     LaunchedEffect(state) { state.followMidnight() }
-    LaunchedEffect(state, state.deck.anchor) { state.followDeviceCalendars(state.deck.month) }
+    LaunchedEffect(state, month) { state.followDeviceCalendars(month) }
 
     fun stick(date: LocalDate, image: String) {
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         scope.launch { app.events.placeSticker(PlacedSticker(date, image, Random.nextInt(-12, 13).toFloat())) }
     }
 
+    val onDate = { date: LocalDate ->
+        val picked = hand.picked
+        if (picked != null) stick(date, picked) else state.selectDay(date)
+    }
     val type = rememberTypeCase(app.themes, pack)
-    val facing by remember(state) { derivedStateOf { state.deck.monthAt(state.deck.position.value.roundToInt()) } }
+    val facing by remember(state) {
+        derivedStateOf {
+            if (state.nav.view == CalendarView.Month) state.deck.monthAt(state.deck.position.value.roundToInt())
+            else state.nav.focus.yearMonth
+        }
+    }
     val page = pack.style(facing)
     val window = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
-    val sideBySide = PageRoom.splits(window.toSize(), with(density) { LeastToolbarWidth.toPx() })
+    val sideBySide = inMonth && PageRoom.splits(window.toSize(), with(density) { LeastToolbarWidth.toPx() })
+    val paper = if (nav.view == CalendarView.Year && pack.layout == LayoutKind.Stand) page.backdrop else page.paper
     val bars = SystemBars(
-        lightAtTop = layoutFor(pack.layout).isLightAtTop(page, app.themes.artFacts(pack, facing), sideBySide),
+        lightAtTop = if (inMonth) layoutFor(pack.layout).isLightAtTop(page, app.themes.artFacts(pack, facing), sideBySide)
+        else suitsDarkIcons(paper),
         // The sticker tray covers the foot of the page, and follows the phone's dark theme. Beside the art it covers only
         // half of it, and stops short of the navigation buttons.
-        lightAtBottom = if (state.stickerTrayOpen && !sideBySide) !dark else suitsDarkIcons(page.paper),
+        lightAtBottom = if (state.stickerTrayOpen && !sideBySide) !dark else suitsDarkIcons(paper),
     )
     LaunchedEffect(bars) { onSystemBars(bars) }
     val foot = Modifier.fillMaxWidth(if (sideBySide) 0.5f else 1f)
@@ -135,25 +160,78 @@ fun App(
     val belowPage by animateDpAsState(
         if (state.stickerTrayOpen) trayHeight else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + ToolbarHeight,
     )
-    MewnthTheme(pack.style(state.deck.month), type, dark) {
-        Box(Modifier.fillMaxSize().background(pack.style(state.deck.month).backdrop)) {
-            MonthDeck(
-                state = state.deck,
-                pack = pack,
-                themes = app.themes,
-                sceneFor = { month ->
+    MewnthTheme(pack.style(month), type, dark) {
+        Box(Modifier.fillMaxSize().background(pack.style(month).backdrop)) {
+            val margins = pageMargins(belowPage)
+            when (nav.view) {
+                CalendarView.Month -> MonthDeck(
+                    state = state.deck,
+                    pack = pack,
+                    themes = app.themes,
+                    sceneFor = { shown ->
+                        val occurrences = remember(shown, contents.events, state.deviceMonths) { state.occurrences(shown) }
+                        rememberScene(
+                            shown, pack, app.themes, locale, weekStart, state.today, occurrences, contents.stickers,
+                            focus = nav.focus.takeIf { shown == month },
+                        )
+                    },
+                    onDayClick = onDate,
+                    onMonthClick = {
+                        state.closeStickerTray()
+                        state.sheet = Sheet.Months
+                    },
+                    onYearClick = state::openYear,
+                    onMonthTurn = { state.finishMonthTurn(nav, it) },
+                    modifier = Modifier.fillMaxSize(),
+                    margins = margins,
+                    hitTester = hitTester,
+                    onPictureShown = reportPicture,
+                )
+                CalendarView.Day -> key(state.recenter) {
                     val occurrences = remember(month, contents.events, state.deviceMonths) { state.occurrences(month) }
-                    rememberScene(month, pack, app.themes, locale, weekStart, state.today, occurrences, contents.stickers)
-                },
-                onDayClick = { date ->
-                    val picked = hand.picked
-                    if (picked != null) stick(date, picked) else state.openDay(date)
-                },
-                modifier = Modifier.fillMaxSize(),
-                margins = pageMargins(belowPage),
-                hitTester = hitTester,
-                onPictureShown = onPictureShown,
-            )
+                    val scene = rememberScene(month, pack, app.themes, locale, weekStart, state.today, occurrences, contents.stickers)
+                    val week = remember(scene, nav.focus, contents.events, state.deviceMonths) {
+                        val first = nav.focus.day - scene.grid.column(nav.focus.day)
+                        val neighbor = when {
+                            first < 1 -> monthFromIndex(month.index - 1)
+                            first + 6 > scene.grid.dayCount -> monthFromIndex(month.index + 1)
+                            else -> return@remember scene
+                        }
+                        scene.copy(marks = scene.marks + state.occurrences(neighbor).countsIn(neighbor))
+                    }
+                    DayView(
+                        date = nav.focus,
+                        scene = week,
+                        pack = pack,
+                        themes = app.themes,
+                        occurrences = occurrences,
+                        onDayClick = onDate,
+                        onStep = state::shiftPeriod,
+                        onBack = state::back,
+                        onMonth = { state.openMonth() },
+                        onYear = state::openYear,
+                        onEdit = { state.sheet = Sheet.Editor(nav.focus, it) },
+                        onAddAt = { day, minute -> state.sheet = Sheet.Editor(day, initialMinute = minute) },
+                        onStickers = state::openStickerTray,
+                        clock = state.clock,
+                        margins = margins,
+                        onPictureShown = reportPicture,
+                    )
+                }
+                CalendarView.Year -> key(state.recenter) {
+                    YearView(
+                        focus = nav.focus,
+                        today = state.today,
+                        pack = pack,
+                        themes = app.themes,
+                        locale = locale,
+                        weekStart = weekStart,
+                        onMonthClick = state::openMonth,
+                        onYearStep = state::shiftPeriod,
+                        margins = margins,
+                    )
+                }
+            }
             AnimatedVisibility(
                 visible = !state.stickerTrayOpen,
                 modifier = Modifier.align(AbsoluteAlignment.BottomRight).then(foot),
@@ -163,12 +241,9 @@ fun App(
                 Toolbar(
                     page = page,
                     today = locale.number(state.today.day),
-                    onToday = { state.deck.request(state.today.yearMonth) },
+                    onToday = state::goToToday,
                     onStickers = state::openStickerTray,
-                    onAdd = {
-                        val date = state.today.takeIf { it.yearMonth == state.deck.month } ?: state.deck.month.firstDay
-                        state.sheet = Sheet.Editor(date)
-                    },
+                    onAdd = { state.sheet = Sheet.Editor(state.nav.focus) },
                     onThemes = { state.sheet = Sheet.Themes },
                     onSettings = { state.sheet = Sheet.Settings },
                 )
@@ -205,13 +280,14 @@ fun rememberScene(
     today: LocalDate,
     occurrences: List<app.mewnth.model.Occurrence>,
     stickers: Map<LocalDate, PlacedSticker>,
+    focus: LocalDate? = null,
 ): MonthScene {
     val rightToLeft = LocalLayoutDirection.current == LayoutDirection.Rtl
     val placed = stickers.values.filter { it.date.yearMonth == month }.mapNotNull { sticker ->
         val image by themes.rememberImage(sticker.image, StickerPixels)
         image?.let { sticker.date to StickerOnDate(it, sticker.tilt) }
     }.toMap()
-    return remember(month, pack.id, locale, weekStart, today, occurrences, placed, rightToLeft) {
+    return remember(month, pack.id, locale, weekStart, today, occurrences, placed, rightToLeft, focus) {
         MonthScene(
             grid = MonthGrid(month, weekStart),
             layout = pack.layout,
@@ -222,6 +298,7 @@ fun rememberScene(
             marks = occurrences.countsIn(month),
             art = themes.artFacts(pack, month),
             stickers = placed,
+            focus = focus,
         )
     }
 }

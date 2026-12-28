@@ -130,7 +130,12 @@ fun EventEditor(state: CalendarState, locale: LocaleInfo, sheet: Sheet.Editor, o
         store.contents.value.events.firstOrNull { it.id == id }
     }
     var draft by remember(sheet) {
-        mutableStateOf(if (original != null && sheet.occurrence != null) draftOf(original, sheet.occurrence) else newDraft(sheet.date))
+        val initial = when {
+            original != null && sheet.occurrence != null -> draftOf(original, sheet.occurrence)
+            sheet.initialMinute != null -> newDraft(sheet.date).startingAt(minute = sheet.initialMinute)
+            else -> newDraft(sheet.date)
+        }
+        mutableStateOf(initial)
     }
     var picking by remember { mutableStateOf<Picking?>(null) }
     var asking by remember { mutableStateOf<SeriesQuestion?>(null) }
