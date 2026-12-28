@@ -35,15 +35,15 @@ adb install "$apk"
 installed=$(adb shell pm path app.mewnth | tr -d '\r')
 installed_hash=$(adb shell sha256sum "${installed#package:}")
 [[ "${installed_hash%% *}" == "${checksum%% *}" ]] || { echo "Installed APK differs from build"; exit 1; }
-adb logcat -c
+adb logcat -b crash -b events -c
 for launch in 1 2; do
     echo "Cold start $launch"
     adb shell am start -S -W -n app.mewnth/.android.MainActivity
     deadline=$((SECONDS + 90))
     while true; do
         adb shell rm -f /sdcard/mewnth.xml
-        adb shell uiautomator dump /sdcard/mewnth.xml
-        if adb exec-out cat /sdcard/mewnth.xml | grep -F 'content-desc="New event"' >/dev/null; then
+        if timeout 15 adb shell uiautomator dump /sdcard/mewnth.xml &&
+            timeout 10 adb exec-out cat /sdcard/mewnth.xml | grep -F 'content-desc="New event"' >/dev/null; then
             break
         fi
         if (( SECONDS > deadline )); then
@@ -56,8 +56,8 @@ for launch in 1 2; do
     sleep 5
     adb shell pidof app.mewnth
 done
-crashes=$(adb logcat -b crash -d)
-if grep -Fq 'Process: app.mewnth' <<< "$crashes"; then
+crashes=$(adb logcat -b crash -b events -d -s AndroidRuntime:E am_crash:I am_anr:I)
+if grep -Eq '(Process: |am_(crash|anr).*[, ])app\.mewnth([, :]|$)' <<< "$crashes"; then
     echo "$crashes"
     exit 1
 fi
