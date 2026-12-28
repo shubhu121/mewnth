@@ -39,10 +39,12 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.mewnth.data.ThemeLibrary
 import app.mewnth.data.rememberImage
@@ -78,36 +80,52 @@ fun StickerTray(
     hand: StickerHand,
     onDrop: (image: String, rootPosition: Offset) -> Unit,
     onClose: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val stickers = remember(first.id) { themes.stickers(first) }
     Column(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.extraLarge.copy(
                 bottomStart = androidx.compose.foundation.shape.ZeroCornerSize,
                 bottomEnd = androidx.compose.foundation.shape.ZeroCornerSize,
             ))
             .navigationBarsPadding(),
     ) {
-        Row(Modifier.padding(start = 20.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(if (hand.picked == null) Res.string.sticker_hint else Res.string.sticker_picked_hint),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            IconButton(onClose) { Icon(Icons.Close, stringResource(Res.string.close)) }
+        val hint = stringResource(if (hand.picked == null) Res.string.sticker_hint else Res.string.sticker_picked_hint)
+        val close = @Composable { IconButton(onClose) { Icon(Icons.Close, stringResource(Res.string.close)) } }
+        val row = @Composable { modifier: Modifier, size: Dp ->
+            LazyRow(
+                modifier = modifier,
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(stickers, key = { it }) { image -> TraySticker(image, themes, hand, size, onDrop) }
+            }
         }
-        LazyRow(
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            items(stickers, key = { it }) { image -> TraySticker(image, themes, hand, onDrop) }
+        // A short window needs its height for the dates, so there the tray is a single row.
+        val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 480.dp
+        if (short) {
+            Row(Modifier.padding(vertical = 4.dp).semantics { contentDescription = hint }, verticalAlignment = Alignment.CenterVertically) {
+                row(Modifier.weight(1f), 52.dp)
+                close()
+            }
+        } else {
+            Row(Modifier.padding(start = 20.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    hint,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                close()
+            }
+            row(Modifier.padding(bottom = 12.dp), 76.dp)
         }
     }
 }
 
 @Composable
-private fun TraySticker(image: String, themes: ThemeLibrary, hand: StickerHand, onDrop: (String, Offset) -> Unit) {
+private fun TraySticker(image: String, themes: ThemeLibrary, hand: StickerHand, size: Dp, onDrop: (String, Offset) -> Unit) {
     val haptics = LocalHapticFeedback.current
     val drop by rememberUpdatedState(onDrop)
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -120,7 +138,7 @@ private fun TraySticker(image: String, themes: ThemeLibrary, hand: StickerHand, 
     StickerImage(
         image,
         themes,
-        Modifier.size(76.dp)
+        Modifier.size(size)
             .onGloballyPositioned { origin = it.positionInRoot() }
             .pointerInput(image) {
                 awaitEachGesture {

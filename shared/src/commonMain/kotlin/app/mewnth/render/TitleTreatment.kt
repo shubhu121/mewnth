@@ -13,11 +13,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.font.FontFamily
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.sin
 
 /** Letters the month name in one of twelve ways, so a strip is recognisable before it is read. */
-internal fun DrawScope.paintTitleTreatment(scene: MonthScene, box: Rect, type: TypeCase) {
+internal fun DrawScope.paintTitleTreatment(scene: MonthScene, room: Rect, type: TypeCase) {
+    val scale = minOf(room.width / 88, room.height / 38)
+    val box = Rect(Offset(room.center.x - 44 * scale, room.top + (room.height - 37 * scale) / 2), Size(88 * scale, 37 * scale))
     val name = scene.monthName
     val font = type.titleOf(scene)
     val accent = scene.style.accent
@@ -43,11 +44,11 @@ internal fun DrawScope.paintTitleTreatment(scene: MonthScene, box: Rect, type: T
         5 -> letters(type, font, name.uppercase(), box, base, 34 * unit) { index, _ ->
             LetterMove(color = if (index % 2 == 0) accent else ink, turn = if (index == 1) -8f else 0f)
         }
-        6 -> letters(type, font, name, box, base + 3 * unit, 29 * unit) { _, t ->
-            LetterMove(lift = 8 * unit * (1 - (2 * t - 1) * (2 * t - 1)), turn = 22f * (t - 0.5f), color = accent)
+        6 -> letters(type, font, name, box, base, 28 * unit) { _, t ->
+            LetterMove(lift = 8 * unit * (1 - (2 * t - 1) * (2 * t - 1)) - 2 * unit, turn = 22f * (t - 0.5f), color = accent)
         }
         7 -> withTransform({ rotate(-7f, box.center) }) {
-            letter(type.fit(name, font, 30 * unit, box.width), box.center.x, base + 2 * unit, accent, Anchor.Center)
+            letter(type.fit(name, font, 28 * unit, box.width), box.center.x, base - unit, accent, Anchor.Center)
         }
         8 -> stretched(type, font, name.lowercase(), box, base, accent, height = 0.9f)
         9 -> extruded(type, font, name, box, base, accent, ink, unit)
@@ -134,7 +135,7 @@ private fun DrawScope.swash(box: Rect, y: Float, unit: Float, color: Color) {
 }
 
 private fun DrawScope.outlined(type: TypeCase, font: FontFamily, word: String, box: Rect, baseline: Float, fill: Color, line: Color, unit: Float) {
-    val glyphs = type.fit(word, font, 32 * unit, box.width * 0.94f)
+    val glyphs = type.fit(word, font, 30 * unit, box.width * 0.94f)
     letter(glyphs, box.center.x + 1.6f * unit, baseline + 1.6f * unit, fill, Anchor.Center)
     letter(glyphs, box.center.x, baseline, line, Anchor.Center, Stroke(0.9f * unit, join = StrokeJoin.Round))
 }
@@ -149,11 +150,12 @@ private fun DrawScope.extruded(type: TypeCase, font: FontFamily, word: String, b
 
 private fun DrawScope.year(scene: MonthScene, box: Rect, type: TypeCase, color: Color) {
     val unit = box.width / 88
-    val atStart = abs(scene.monthNumber % 3) == 1
+    // Beside whichever end of the name has nothing hanging below the line.
+    val atStart = scene.monthNumber in listOf(1, 2, 8, 10)
     letter(
-        type.layout(scene.year, type.grid, 7.4f * unit),
+        type.layout(scene.year, type.grid, 6.8f * unit),
         if (atStart) box.left + unit else box.right - unit,
-        box.top + 36 * unit,
+        box.top + 36.6f * unit,
         color,
         if (atStart) Anchor.Start else Anchor.End,
     )

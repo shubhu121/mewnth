@@ -6,10 +6,11 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import app.mewnth.ui.App
 import app.mewnth.ui.CalendarState
+import app.mewnth.ui.SystemBars
 import kotlinx.datetime.LocalDate
 
 class MainActivity : ComponentActivity() {
@@ -18,11 +19,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Not the activity's enableEdgeToEdge, which puts its own icon colors back whenever the phone is turned, and
+        // leaves a pale or dark sheet behind the navigation buttons on Android 8 and 9.
+        WindowCompat.enableEdgeToEdge(window)
         (application as MewnthApplication).permissions.attach(this)
         state = CalendarState(mewnth)
         if (savedInstanceState == null) open(intent)
-        setContent { App(state, onPictureShown = ::reportFullyDrawn) }
+        setContent { App(state, onPictureShown = ::reportFullyDrawn, onSystemBars = ::matchSystemBars) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -44,6 +47,14 @@ class MainActivity : ComponentActivity() {
         val link = intent.data?.takeIf { it.scheme == "mewnth" && it.host == "day" } ?: return
         val date = link.lastPathSegment?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         state.openDay(date ?: state.today)
+    }
+
+    /** The page shows through both bars, so their icons follow the page and not the phone's dark theme. */
+    private fun matchSystemBars(bars: SystemBars) {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = bars.lightAtTop
+            isAppearanceLightNavigationBars = bars.lightAtBottom
+        }
     }
 
     companion object {

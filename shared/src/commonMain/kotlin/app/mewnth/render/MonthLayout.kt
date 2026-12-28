@@ -1,44 +1,60 @@
 package app.mewnth.render
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import app.mewnth.theme.ArtFacts
 import app.mewnth.theme.LayoutKind
+import app.mewnth.theme.MonthStyle
 
-/** Where one page sits inside the desk, in pixels. The page draws in its own coordinates. */
+/**
+ * The window a page fills, and the part of it that is clear of the system bars and the toolbar. A page that is
+ * [sideBySide] has its art on the left, and its dates on the right with the toolbar below them.
+ */
 @Immutable
-data class PageGeometry(
-    val page: Rect,
-    val art: Rect,
-    val grid: GridMetrics,
-    /** The part of the page that is paper, for its shadow and its edges. */
-    val paper: Rect,
+data class PageRoom(
+    val page: Size,
+    val clear: Rect,
+    val sideBySide: Boolean,
+    /** Navigation buttons on the left and at the foot of the window. A gesture handle needs no room. */
+    val buttonsLeft: Float = 0f,
+    val buttonsBottom: Float = 0f,
 ) {
-    fun movedBy(offset: Offset): PageGeometry = copy(page = page.translate(offset))
+    companion object {
+        /** Wide windows are split, as long as half of one is at least [leastHalf] wide. */
+        fun splits(page: Size, leastHalf: Float = 0f): Boolean =
+            page.height < page.width * 1.1f && page.width / 2 >= leastHalf
+    }
 }
 
-/** One way of printing a month. Every measure is a share of the page width, so previews and widgets scale. */
-interface MonthLayout {
-    fun geometry(desk: Size, rows: Int, monthNumber: Int, rightToLeft: Boolean): PageGeometry
+/** Where everything on one page goes, in pixels from the page's top left corner. */
+@Immutable
+data class PageGeometry(
+    val page: Size,
+    val art: Rect,
+    val title: Rect,
+    val grid: GridMetrics,
+    /** The part of the page that is paper. A stand's cats rise above it, in front of the wall. */
+    val paper: Rect,
+    /** Height of the system bar that the page shows through. */
+    val topBar: Float,
+)
 
-    fun paperShape(geometry: PageGeometry): Shape
+/** One way of printing a month. A page fills whatever room it is given. */
+interface MonthLayout {
+    fun geometry(room: PageRoom, rows: Int, monthNumber: Int, rightToLeft: Boolean, art: ArtFacts): PageGeometry
 
     fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase)
 
     fun DrawScope.paintArt(scene: MonthScene, geometry: PageGeometry, art: ImageBitmap)
 
-    /** Lettering that sits on top of the art. */
-    fun DrawScope.paintOverArt(scene: MonthScene, geometry: PageGeometry, type: TypeCase) = Unit
+    /** Drawn on top of the art. */
+    fun DrawScope.paintOverArt(scene: MonthScene, geometry: PageGeometry) = Unit
 
-    /** What stands on the desk and stays put while pages move: an easel, a ring, a glued edge. */
-    fun DrawScope.paintBehind(accent: Color, geometry: PageGeometry) = Unit
-
-    fun DrawScope.paintInFront(accent: Color, geometry: PageGeometry) = Unit
+    /** Whether the page is light where the status bar sits on it. */
+    fun isLightAtTop(style: MonthStyle, art: ArtFacts, sideBySide: Boolean): Boolean = suitsDarkIcons(style.paper)
 }
 
 fun layoutFor(kind: LayoutKind): MonthLayout = when (kind) {
@@ -47,12 +63,4 @@ fun layoutFor(kind: LayoutKind): MonthLayout = when (kind) {
     LayoutKind.Stand -> StandLayout
     LayoutKind.Split -> SplitLayout
     LayoutKind.Strip -> StripLayout
-}
-
-/** Centres a page of [width] by [height] units in the desk, as large as fits with a margin. */
-internal fun fitPage(desk: Size, width: Float, height: Float, margin: Float = 0.05f, maxWidth: Float = 1f): Rect {
-    val pad = minOf(desk.width, desk.height) * margin
-    val unit = minOf((desk.width * maxWidth - pad * 2) / width, (desk.height - pad * 2) / height)
-    val size = Size(width * unit, height * unit)
-    return Rect(Offset((desk.width - size.width) / 2, (desk.height - size.height) / 2), size)
 }

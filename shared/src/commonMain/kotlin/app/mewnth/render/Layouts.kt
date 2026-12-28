@@ -1,56 +1,54 @@
 package app.mewnth.render
 
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.lerp
+import app.mewnth.theme.ArtFacts
+import app.mewnth.theme.MonthStyle
 
-private val Rect.local: Rect get() = Rect(Offset.Zero, size)
+private const val WideArt = 16f / 9f
 
-/** A saturated pocket card with rounded corners and a drawing on its back. */
+/** Faces are in the upper half of the paintings, so a shallow crop keeps more of the top. */
+private const val HighBias = 0.3f
+
+private fun MonthScene.start(box: Rect): Float = if (rightToLeft) box.right else box.left
+
+private fun MonthScene.end(box: Rect): Float = if (rightToLeft) box.left else box.right
+
+private val MonthScene.atStart: Anchor get() = if (rightToLeft) Anchor.End else Anchor.Start
+
+private val MonthScene.atEnd: Anchor get() = if (rightToLeft) Anchor.Start else Anchor.End
+
+/** A saturated card with a loose drawing over hand-lettered dates, and another drawing on its back. */
 object CardLayout : MonthLayout {
-    override fun geometry(desk: Size, rows: Int, monthNumber: Int, rightToLeft: Boolean): PageGeometry {
-        val page = fitPage(desk, 100f, 168f)
-        val u = page.width / 100
-        val pitch = if (rows > 5) 10.9f * u else 12.4f * u
+    override fun geometry(room: PageRoom, rows: Int, monthNumber: Int, rightToLeft: Boolean, art: ArtFacts): PageGeometry {
+        val bands = arrange(room, ArtRoom(least = 30f, ideal = 62f, most = 74f), titleHeight = 20f, rows)
         return PageGeometry(
-            page = page,
-            art = Rect(Offset(2 * u, 6 * u), Size(96 * u, 54 * u)),
-            grid = GridMetrics(
-                left = 6.4f * u,
-                top = 96.5f * u,
-                cell = Size(12.46f * u, pitch),
-                weekdayCenter = 90 * u,
-                digitSize = 7.6f * u,
-                weekdaySize = 5.8f * u,
-                rightToLeft = rightToLeft,
-            ),
-            paper = page.local,
+            page = room.page,
+            art = placeDrawing(art, bands.art, WideArt),
+            title = bands.title,
+            grid = bands.grid(rows, digit = 7.4f, weekday = 5.4f, rightToLeft),
+            paper = Rect(Offset.Zero, room.page),
+            topBar = room.clear.top,
         )
     }
 
-    override fun paperShape(geometry: PageGeometry): Shape = RoundedCornerShape(geometry.page.width * 0.075f)
-
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
-        val u = geometry.page.width / 100
-        drawRoundRect(scene.style.paper, size = geometry.page.size, cornerRadius = CornerRadius(7.5f * u))
-        val year = type.layout(scene.year, type.grid, 7f * u)
-        val name = type.fit(scene.monthName, type.titleOf(scene), 14.5f * u, 80 * u - year.size.width)
-        val start = if (scene.rightToLeft) Anchor.End else Anchor.Start
-        val end = if (scene.rightToLeft) Anchor.Start else Anchor.End
-        letter(name, if (scene.rightToLeft) 91 * u else 9 * u, 77 * u, scene.style.accent, start)
-        letter(year, if (scene.rightToLeft) 10 * u else 90 * u, 77 * u, scene.style.ink, end)
+        drawRect(scene.style.paper)
+        val box = geometry.title
+        val size = minOf(box.height * 0.74f, box.width * 0.17f)
+        val baseline = box.center.y + size * 0.36f
+        val inset = box.width * 0.025f
+        val year = type.layout(scene.year, type.grid, size * 0.5f)
+        val name = type.fit(scene.monthName, type.titleOf(scene), size, box.width - year.size.width - inset * 4)
+        val side = if (scene.rightToLeft) -inset else inset
+        letter(name, scene.start(box) + side, baseline, scene.style.accent, scene.atStart)
+        letter(year, scene.end(box) - side, baseline, scene.style.ink, scene.atEnd)
         paintGrid(scene, geometry.grid, type)
     }
 
@@ -58,244 +56,169 @@ object CardLayout : MonthLayout {
         imageFit(art, geometry.art)
 }
 
-/** Cream postcard: a painting with a white border, and a big month number beside the dates. */
+/** A painting that runs off the top of the page, over cream paper with a big month number. */
 object PostcardLayout : MonthLayout {
-    override fun geometry(desk: Size, rows: Int, monthNumber: Int, rightToLeft: Boolean): PageGeometry {
-        val page = fitPage(desk, 100f, 158f)
-        val u = page.width / 100
-        val pitch = if (rows > 5) 9.3f * u else 10.8f * u
+    override fun geometry(room: PageRoom, rows: Int, monthNumber: Int, rightToLeft: Boolean, art: ArtFacts): PageGeometry {
+        val bands = arrange(room, ArtRoom(least = 34f, ideal = 80f, most = 82f, bleeds = true), titleHeight = 22f, rows)
         return PageGeometry(
-            page = page,
-            art = Rect(Offset(3 * u, 3 * u), Size(94 * u, 75.2f * u)),
-            grid = GridMetrics(
-                left = if (rightToLeft) 4 * u else 29 * u,
-                top = 94 * u,
-                cell = Size(9.6f * u, pitch),
-                weekdayCenter = 88 * u,
-                digitSize = 5.2f * u,
-                weekdaySize = 4 * u,
-                rightToLeft = rightToLeft,
-            ),
-            paper = page.local,
+            page = room.page,
+            art = bands.art,
+            title = bands.title,
+            grid = bands.grid(rows, digit = 5.8f, weekday = 4.4f, rightToLeft),
+            paper = Rect(Offset.Zero, room.page),
+            topBar = room.clear.top,
         )
     }
 
-    override fun paperShape(geometry: PageGeometry): Shape = RoundedCornerShape(geometry.page.width * 0.045f)
+    override fun isLightAtTop(style: MonthStyle, art: ArtFacts, sideBySide: Boolean): Boolean =
+        if (sideBySide) suitsDarkIcons(style.paper) else art.topLight > 0.55f
 
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
-        val u = geometry.page.width / 100
-        val style = scene.style
-        drawRoundRect(style.paper, size = geometry.page.size, cornerRadius = CornerRadius(4.5f * u))
-        val x = if (scene.rightToLeft) 94 * u else 6 * u
-        val anchor = if (scene.rightToLeft) Anchor.End else Anchor.Start
-        letter(type.fit(scene.locale.number(scene.monthNumber, 2), type.titleOf(scene), 19 * u, 22 * u), x, 100 * u, style.ink, anchor)
-        letter(type.fit(scene.monthName, type.grid, 5 * u, 22 * u), x, 107.5f * u, style.accent, anchor)
-        scene.notes.take(4).forEachIndexed { index, note ->
-            val baseline = (121 + index * 8f) * u
-            val dot = if (scene.rightToLeft) x - 1.2f * u else x + 1.2f * u
-            drawCircle(style.accent, 1.1f * u, Offset(dot, baseline - 1.2f * u))
-            val text = scene.locale.number(note.startDate.day) + "  " + note.title
-            val textX = if (scene.rightToLeft) x - 4 * u else x + 4 * u
-            letter(type.layout(text, type.grid, 3.5f * u, 18 * u), textX, baseline, style.ink, anchor)
-        }
+        drawRect(scene.style.paper)
+        val box = geometry.title
+        val size = minOf(box.height * 0.86f, box.width * 0.21f)
+        val baseline = box.center.y + size * 0.36f
+        val inset = box.width * 0.025f
+        val side = if (scene.rightToLeft) -inset else inset
+        val number = type.layout(scene.locale.number(scene.monthNumber, 2), type.titleOf(scene), size)
+        val name = type.fit(scene.monthName + "  " + scene.year, type.grid, size * 0.37f, box.width - number.size.width - inset * 4)
+        letter(number, scene.start(box) + side, baseline, scene.style.ink, scene.atStart)
+        letter(name, scene.end(box) - side, baseline, scene.style.accent, scene.atEnd)
         paintGrid(scene, geometry.grid, type)
     }
 
-    override fun DrawScope.paintArt(scene: MonthScene, geometry: PageGeometry, art: ImageBitmap) {
-        val u = geometry.page.width / 100
-        val window = Path().apply { addRoundRect(RoundRect(geometry.art, CornerRadius(3 * u))) }
-        clipPath(window) { imageCrop(art, geometry.art) }
-    }
+    override fun DrawScope.paintArt(scene: MonthScene, geometry: PageGeometry, art: ImageBitmap) =
+        imageCrop(art, geometry.art, HighBias)
 
-    override fun DrawScope.paintOverArt(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
-        val u = geometry.page.width / 100
-        val year = type.layout(scene.year, type.grid, 4 * u)
-        val pill = Size(year.size.width + 5 * u, 7 * u)
-        val left = if (scene.rightToLeft) 94 * u - pill.width else 6 * u
-        drawRoundRect(scene.style.paper, Offset(left, 6 * u), pill, CornerRadius(pill.height / 2))
-        letter(year, left + pill.width / 2, 6 * u + pill.height / 2 + 1.5f * u, scene.style.ink, Anchor.Center)
+    /** A breath of light or shade behind the clock, because skies and leaves are busy. */
+    override fun DrawScope.paintOverArt(scene: MonthScene, geometry: PageGeometry) {
+        if (geometry.topBar <= 0f || geometry.art.top > 0f) return
+        val shade = if (isLightAtTop(scene.style, scene.art, sideBySide = false)) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.36f)
+        val height = geometry.topBar * 1.5f
+        drawRect(
+            Brush.verticalGradient(listOf(shade, shade.copy(alpha = 0f)), endY = height),
+            size = Size(geometry.art.width, height),
+        )
     }
 }
 
-/** White card on an easel, with cut-out cats holding on to its top edge. */
+/** A white card that fills the page up to where cut-out cats hold on to its top edge. */
 object StandLayout : MonthLayout {
-    private const val CardTop = 47.8f
-    private const val CardHeight = 102f
+    /** The packs draw the edge of the card at this height of the art. */
+    private const val EdgeInArt = 0.85f
 
-    override fun geometry(desk: Size, rows: Int, monthNumber: Int, rightToLeft: Boolean): PageGeometry {
-        val whole = fitPage(desk, 100f, CardTop + CardHeight + 14f)
-        val u = whole.width / 100
-        val page = Rect(whole.topLeft, Size(100 * u, (CardTop + CardHeight) * u))
-        val pitch = if (rows > 5) 9.7f * u else 11.4f * u
+    override fun geometry(room: PageRoom, rows: Int, monthNumber: Int, rightToLeft: Boolean, art: ArtFacts): PageGeometry {
+        val bands = arrange(room, ArtRoom(least = 28f, ideal = 58f, most = 64f), titleHeight = 24f, rows)
+        val edge = if (room.sideBySide) bands.art.top + bands.art.height * 0.62f else bands.art.bottom
+        val drawn = art.bounds
+        val width = minOf(
+            bands.art.width / drawn.width,
+            (edge - bands.art.top) * 0.97f / (EdgeInArt - drawn.top) * WideArt,
+        ).coerceAtLeast(0f)
+        val left = bands.art.center.x - drawn.center.x * width
+        val top = edge - width / WideArt * EdgeInArt
         return PageGeometry(
-            page = page,
-            art = Rect(Offset.Zero, Size(100 * u, 56.25f * u)),
-            grid = GridMetrics(
-                left = 7 * u,
-                top = (CardTop + 38f) * u,
-                cell = Size(12.28f * u, pitch),
-                weekdayCenter = (CardTop + 32.5f) * u,
-                digitSize = 6.2f * u,
-                weekdaySize = 4.8f * u,
-                rightToLeft = rightToLeft,
-            ),
-            paper = Rect(Offset(0f, CardTop * u), Size(100 * u, CardHeight * u)),
+            page = room.page,
+            art = Rect(left, top, left + width, top + width / WideArt),
+            title = bands.title,
+            grid = bands.grid(rows, digit = 6.4f, weekday = 4.8f, rightToLeft),
+            paper = Rect(0f, edge, room.page.width, room.page.height),
+            topBar = room.clear.top,
         )
     }
 
-    override fun paperShape(geometry: PageGeometry): Shape = RoundedCornerShape(geometry.page.width * 0.02f)
+    override fun isLightAtTop(style: MonthStyle, art: ArtFacts, sideBySide: Boolean): Boolean = suitsDarkIcons(style.backdrop)
 
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
-        val u = geometry.page.width / 100
         val card = geometry.paper
-        drawRoundRect(scene.style.paper, card.topLeft, card.size, CornerRadius(2 * u))
-        val title = scene.monthName + "  " + scene.year
-        letter(type.fit(title, type.titleOf(scene), 9 * u, 82 * u), 50 * u, card.top + 22 * u, scene.style.accent, Anchor.Center)
-        paintGrid(scene, geometry.grid, type)
-        val confetti = scene.style.accent.copy(alpha = 0.55f)
-        listOf(5f to 16f, 95f to 27f, 5f to 52f, 95.5f to 70f, 50f to 97f).forEach { (x, y) ->
-            paw(Offset(x * u, card.top + y * u), 1.5f * u, confetti)
+        drawRect(scene.style.backdrop)
+        drawRect(scene.style.paper, card.topLeft, card.size)
+        if (geometry.grid.top < card.top) {
+            val left = geometry.title.left - geometry.title.width * 0.05f
+            drawRect(scene.style.paper, Offset(left, geometry.topBar), Size(geometry.page.width - left, card.top + 1f - geometry.topBar))
         }
+        val box = geometry.title
+        val size = minOf(box.height * 0.44f, box.width * 0.115f)
+        val title = type.fit(scene.monthName + "  " + scene.year, type.titleOf(scene), size, box.width * 0.94f)
+        letter(title, box.center.x, box.top + box.height * 0.72f, scene.style.accent, Anchor.Center)
+        paintGrid(scene, geometry.grid, type)
     }
 
     override fun DrawScope.paintArt(scene: MonthScene, geometry: PageGeometry, art: ImageBitmap) =
         imageFit(art, geometry.art)
-
-    fun floor(geometry: PageGeometry): Float = geometry.page.bottom + geometry.page.width * 0.10f
-
-    override fun DrawScope.paintBehind(accent: Color, geometry: PageGeometry) {
-        val u = geometry.page.width / 100
-        val floor = floor(geometry)
-        val wood = lerp(accent, Color.Black, 0.18f)
-        val center = geometry.page.center.x
-        drawRoundRect(wood, Offset(center - 5 * u, geometry.page.top + 40 * u), Size(10 * u, 40 * u), CornerRadius(4 * u))
-        for (side in listOf(-1f, 1f)) {
-            val left = center + side * 30.5f * u - 5.8f * u
-            drawRoundRect(wood, Offset(left, geometry.page.bottom - 6 * u), Size(11.6f * u, floor - geometry.page.bottom + 6 * u), CornerRadius(3 * u))
-        }
-    }
-
-    override fun DrawScope.paintInFront(accent: Color, geometry: PageGeometry) {
-        val u = geometry.page.width / 100
-        for (side in listOf(-1f, 1f)) {
-            val left = geometry.page.center.x + side * 30.5f * u - 7.3f * u
-            val lip = Offset(left, geometry.page.bottom - 5.2f * u)
-            drawRoundRect(Color.Black.copy(alpha = 0.14f), lip + Offset(0f, 0.8f * u), Size(14.6f * u, 8 * u), CornerRadius(1.8f * u))
-            drawRoundRect(lerp(accent, Color.White, 0.22f), lip, Size(14.6f * u, 8 * u), CornerRadius(1.8f * u))
-        }
-    }
 }
 
-/** Two-ink print over a flat, clashing block of dates, on a pad with a perforated edge. */
+/** Two-ink print running off the page, over a flat, clashing block of dates. */
 object SplitLayout : MonthLayout {
-    override fun geometry(desk: Size, rows: Int, monthNumber: Int, rightToLeft: Boolean): PageGeometry {
-        val page = fitPage(desk, 100f, 174f, margin = 0.055f)
-        val u = page.width / 100
-        val pitch = if (rows > 5) 10.2f * u else 11.8f * u
+    override fun geometry(room: PageRoom, rows: Int, monthNumber: Int, rightToLeft: Boolean, art: ArtFacts): PageGeometry {
+        val bands = arrange(room, ArtRoom(least = 34f, ideal = 78f, most = 79f, bleeds = true), titleHeight = 22f, rows)
         return PageGeometry(
-            page = page,
-            art = Rect(Offset.Zero, Size(100 * u, 80 * u)),
-            grid = GridMetrics(
-                left = 5 * u,
-                top = 110 * u,
-                cell = Size(12.86f * u, pitch),
-                weekdayCenter = 105 * u,
-                digitSize = 7.8f * u,
-                weekdaySize = 4.4f * u,
-                rightToLeft = rightToLeft,
-            ),
-            paper = page.local,
+            page = room.page,
+            art = bands.art,
+            title = bands.title,
+            grid = bands.grid(rows, digit = 8.2f, weekday = 4.6f, rightToLeft),
+            paper = Rect(Offset.Zero, room.page),
+            topBar = room.clear.top,
         )
     }
 
-    override fun paperShape(geometry: PageGeometry): Shape = RectangleShape
+    override fun isLightAtTop(style: MonthStyle, art: ArtFacts, sideBySide: Boolean): Boolean =
+        if (sideBySide) suitsDarkIcons(style.paper) else art.topLight > 0.55f
 
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
-        paintTornFibres(geometry.page.width)
-        drawRect(scene.style.paper, size = geometry.page.size)
-        paintPosterTitle(scene, geometry.page.width / 100, type)
+        drawRect(scene.style.paper)
+        paintPosterTitle(scene, geometry.title, type)
         paintGrid(scene, geometry.grid, type)
     }
 
-    /** The name is set as wide as the sheet, with the year standing on its side at the end of it. */
-    private fun DrawScope.paintPosterTitle(scene: MonthScene, u: Float, type: TypeCase) {
+    /** The name is set as wide as the page, with the year standing on its side at the end of it. */
+    private fun DrawScope.paintPosterTitle(scene: MonthScene, box: Rect, type: TypeCase) {
         val name = scene.monthName.uppercase()
-        val font = type.titleOf(scene)
-        val natural = type.layout(name, font, 17 * u)
-        val stretch = (81 * u / natural.size.width).coerceIn(0.6f, 1.75f)
-        val left = if (scene.rightToLeft) 95 * u - natural.size.width * stretch else 5 * u
+        val size = minOf(box.height * 0.84f, box.width * 0.20f)
+        val u = box.width / 100
+        val baseline = box.center.y + size * 0.40f
+        val inset = 1.5f * u
+        val room = box.width - inset * 2 - size * 0.62f
+        val natural = type.layout(name, type.titleOf(scene), size)
+        val stretch = (room / natural.size.width).coerceIn(0.5f, 1.75f)
+        val left = if (scene.rightToLeft) box.right - inset - natural.size.width * stretch else box.left + inset
         withTransform({ scale(stretch, 1f, Offset(left, 0f)) }) {
-            letter(natural, left + 0.7f * u / stretch, 98.4f * u, scene.style.accent.copy(alpha = 0.45f))
-            letter(natural, left, 97.7f * u, scene.style.ink)
+            letter(natural, left + 0.8f * u / stretch, baseline + 0.8f * u, scene.style.accent.copy(alpha = 0.45f))
+            letter(natural, left, baseline, scene.style.ink)
         }
-        val yearX = if (scene.rightToLeft) 11 * u else 94.6f * u
-        withTransform({ rotate(-90f, Offset(yearX, 97.7f * u)) }) {
-            letter(type.layout(scene.year, type.grid, 7.2f * u), yearX, 97.7f * u, scene.style.accent)
+        val yearX = if (scene.rightToLeft) box.left + inset + size * 0.36f else box.right - inset
+        withTransform({ rotate(-90f, Offset(yearX, baseline)) }) {
+            letter(type.fit(scene.year, type.grid, size * 0.46f, size * 0.8f), yearX, baseline, scene.style.accent)
         }
     }
 
     override fun DrawScope.paintArt(scene: MonthScene, geometry: PageGeometry, art: ImageBitmap) =
-        imageCrop(art, geometry.art)
+        imageCrop(art, geometry.art, HighBias)
 
-    override fun DrawScope.paintOverArt(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
-        paintGrain(geometry.page.size)
-    }
-
-    override fun DrawScope.paintInFront(accent: Color, geometry: PageGeometry) {
-        val u = geometry.page.width / 100
-        val page = geometry.page
-        val stub = Rect(page.left, page.top - 5 * u, page.right, page.top + 0.4f * u)
-        drawRoundRect(
-            lerp(accent, Color.Black, 0.12f),
-            stub.topLeft,
-            stub.size,
-            CornerRadius(0.8f * u),
-        )
-        for (i in 0..1) {
-            val x = page.left + page.width * (0.25f + 0.5f * i)
-            drawRoundRect(Color.White.copy(alpha = 0.65f), Offset(x - 5 * u, page.top - 2.9f * u), Size(10 * u, 1.1f * u), CornerRadius(u))
-        }
-    }
+    override fun DrawScope.paintOverArt(scene: MonthScene, geometry: PageGeometry) = paintGrain(geometry.page)
 }
 
-/** Tall strip on a key ring. The month name is lettered in a different way each month. */
+/** Gouache food and a month name that is lettered in a different way each month. */
 object StripLayout : MonthLayout {
-    private const val Height = 236f
-
     /** Alternate months put the food above or below the dates, like a mixed set. */
     fun artOnTop(monthNumber: Int): Boolean = monthNumber % 2 == 0
 
-    override fun geometry(desk: Size, rows: Int, monthNumber: Int, rightToLeft: Boolean): PageGeometry {
-        val page = fitPage(desk, 100f, Height, margin = 0.035f, maxWidth = 0.8f)
-        val u = page.width / 100
-        val artTop = if (artOnTop(monthNumber)) 13f else 136f
-        val textTop = if (artOnTop(monthNumber)) 109f else 12f
-        val pitch = if (rows > 5) 11.8f * u else 13.6f * u
+    override fun geometry(room: PageRoom, rows: Int, monthNumber: Int, rightToLeft: Boolean, art: ArtFacts): PageGeometry {
+        val bands = arrange(room, ArtRoom(least = 48f, ideal = 74f, most = 92f), titleHeight = 35f, rows, artOnTop(monthNumber))
         return PageGeometry(
-            page = page,
-            art = Rect(Offset(2 * u, artTop * u), Size(96 * u, 96 * u)),
-            grid = GridMetrics(
-                left = 6 * u,
-                top = (textTop + 49) * u,
-                cell = Size(12.57f * u, pitch),
-                weekdayCenter = (textTop + 43.5f) * u,
-                digitSize = 8.4f * u,
-                weekdaySize = 5.4f * u,
-                rightToLeft = rightToLeft,
-            ),
-            paper = page.local,
+            page = room.page,
+            art = placeDrawing(art, bands.art, aspect = 1f),
+            title = bands.title,
+            grid = bands.grid(rows, digit = 7.6f, weekday = 5f, rightToLeft),
+            paper = Rect(Offset.Zero, room.page),
+            topBar = room.clear.top,
         )
     }
 
-    override fun paperShape(geometry: PageGeometry): Shape = RoundedCornerShape(geometry.page.width * 0.015f)
-
     override fun DrawScope.paintPaper(scene: MonthScene, geometry: PageGeometry, type: TypeCase) {
-        val u = geometry.page.width / 100
-        drawRoundRect(scene.style.paper, size = geometry.page.size, cornerRadius = CornerRadius(1.5f * u))
-        val top = if (artOnTop(scene.monthNumber)) 109 * u else 12 * u
-        paintTitleTreatment(scene, Rect(Offset(6 * u, top), Size(88 * u, 36 * u)), type)
+        drawRect(scene.style.paper)
+        paintTitleTreatment(scene, geometry.title, type)
         paintGrid(scene, geometry.grid, type)
-        drawCircle(Color.Black.copy(alpha = 0.30f), 3 * u, Offset(50 * u, 6 * u))
     }
 
     override fun DrawScope.paintArt(scene: MonthScene, geometry: PageGeometry, art: ImageBitmap) =

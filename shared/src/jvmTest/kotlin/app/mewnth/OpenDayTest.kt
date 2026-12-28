@@ -2,13 +2,14 @@ package app.mewnth
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
-import app.mewnth.render.layoutFor
-import app.mewnth.theme.LayoutKind
+import app.mewnth.render.CardLayout
+import app.mewnth.render.PageRoom
 import app.mewnth.ui.App
 import app.mewnth.ui.CalendarState
 import app.mewnth.ui.Sheet
@@ -73,8 +74,10 @@ class OpenDayTest {
             assertEquals(null, state.hand.picked)
             state.sheet = null
             scene.run(1216, 2000)
-            val card = layoutFor(LayoutKind.Card).geometry(Size(540f, 1200f - 76 * 1.3f), rows = 5, monthNumber = 1, rightToLeft = false)
-            val tap = card.grid.cellRect(column = 3, row = 2).center + card.page.topLeft
+            val page = Size(540f, 1200f)
+            val room = PageRoom(page, Rect(0f, 0f, page.width, page.height - 60 * 1.3f), sideBySide = false)
+            val facts = state.app.themes.artFacts(state.app.themes.pack("doodle"), YearMonth(2027, 1))
+            val tap = CardLayout.geometry(room, rows = 5, monthNumber = 1, rightToLeft = false, facts).grid.cellRect(column = 3, row = 2).center
             scene.sendPointerEvent(PointerEventType.Press, tap, timeMillis = 2000, type = PointerType.Touch)
             scene.run(2016, 2064)
             scene.sendPointerEvent(PointerEventType.Release, tap, timeMillis = 2064, type = PointerType.Touch)

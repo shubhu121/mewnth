@@ -1,6 +1,8 @@
 package app.mewnth.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -20,7 +22,14 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -29,23 +38,31 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import app.mewnth.Mewnth
 import app.mewnth.data.PlacedSticker
 import app.mewnth.data.ThemeLibrary
@@ -54,23 +71,32 @@ import app.mewnth.model.MonthGrid
 import app.mewnth.model.yearMonth
 import app.mewnth.platform.LocaleInfo
 import app.mewnth.render.MonthScene
+import app.mewnth.render.PageRoom
 import app.mewnth.render.StickerOnDate
+import app.mewnth.render.layoutFor
+import app.mewnth.render.suitsDarkIcons
 import app.mewnth.resources.Res
 import app.mewnth.resources.go_to_today
 import app.mewnth.resources.new_event
 import app.mewnth.resources.settings
 import app.mewnth.resources.stickers
 import app.mewnth.resources.themes
+import app.mewnth.theme.MonthStyle
 import app.mewnth.theme.ThemePack
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 @Composable
-fun App(state: CalendarState, onPictureShown: () -> Unit = {}) {
+fun App(
+    state: CalendarState,
+    onPictureShown: () -> Unit = {},
+    onSystemBars: (SystemBars) -> Unit = {},
+) {
     val app = state.app
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -92,6 +118,23 @@ fun App(state: CalendarState, onPictureShown: () -> Unit = {}) {
     }
 
     val type = rememberTypeCase(app.themes, pack)
+    val facing by remember(state) { derivedStateOf { state.deck.monthAt(state.deck.position.value.roundToInt()) } }
+    val page = pack.style(facing)
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val sideBySide = PageRoom.splits(window.toSize(), with(density) { LeastToolbarWidth.toPx() })
+    val bars = SystemBars(
+        lightAtTop = layoutFor(pack.layout).isLightAtTop(page, app.themes.artFacts(pack, facing), sideBySide),
+        // The sticker tray covers the foot of the page, and follows the phone's dark theme. Beside the art it covers only
+        // half of it, and stops short of the navigation buttons.
+        lightAtBottom = if (state.stickerTrayOpen && !sideBySide) !dark else suitsDarkIcons(page.paper),
+    )
+    LaunchedEffect(bars) { onSystemBars(bars) }
+    val foot = Modifier.fillMaxWidth(if (sideBySide) 0.5f else 1f)
+    var trayHeight by remember { mutableStateOf(0.dp) }
+    val belowPage by animateDpAsState(
+        if (state.stickerTrayOpen) trayHeight else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + ToolbarHeight,
+    )
     MewnthTheme(pack.style(state.deck.month), type, dark) {
         Box(Modifier.fillMaxSize().background(pack.style(state.deck.month).backdrop)) {
             MonthDeck(
@@ -107,18 +150,18 @@ fun App(state: CalendarState, onPictureShown: () -> Unit = {}) {
                     if (picked != null) stick(date, picked) else state.openDay(date)
                 },
                 modifier = Modifier.fillMaxSize(),
-                margins = deskMargins(),
-                dim = if (dark) 0.55f else 0f,
+                margins = pageMargins(belowPage),
                 hitTester = hitTester,
                 onPictureShown = onPictureShown,
             )
             AnimatedVisibility(
                 visible = !state.stickerTrayOpen,
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier.align(AbsoluteAlignment.BottomRight).then(foot),
                 enter = slideInVertically { it },
                 exit = slideOutVertically { it },
             ) {
-                Dock(
+                Toolbar(
+                    page = page,
                     today = locale.number(state.today.day),
                     onToday = { state.deck.request(state.today.yearMonth) },
                     onStickers = state::openStickerTray,
@@ -132,11 +175,13 @@ fun App(state: CalendarState, onPictureShown: () -> Unit = {}) {
             }
             AnimatedVisibility(
                 visible = state.stickerTrayOpen,
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier.align(AbsoluteAlignment.BottomRight).then(foot),
                 enter = slideInVertically { it },
                 exit = slideOutVertically { it },
             ) {
                 StickerTray(
+                    modifier = Modifier.onSizeChanged { trayHeight = with(density) { it.height.toDp() } }
+                        .then(if (sideBySide) Modifier.windowInsetsPadding(WindowInsets.tappableElement.only(WindowInsetsSides.Right + WindowInsetsSides.Bottom)) else Modifier),
                     themes = app.themes,
                     first = pack,
                     hand = hand,
@@ -175,29 +220,39 @@ fun rememberScene(
             today = today.takeIf { it.yearMonth == month },
             rightToLeft = rightToLeft,
             marks = occurrences.countsIn(month),
-            notes = occurrences.filter { it.startDate.yearMonth == month },
+            art = themes.artFacts(pack, month),
             stickers = placed,
         )
     }
 }
 
-/** Room for the status bar above the page and the dock below it. */
+/** Keeps the lettering and the dates clear of the system bars, and of whatever stands at the foot of the page. */
 @Composable
-private fun deskMargins(): PaddingValues {
-    val bars = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Horizontal).asPaddingValues()
+private fun pageMargins(bottom: Dp): PaddingValues {
+    val bars = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal).asPaddingValues()
     val direction = LocalLayoutDirection.current
     return PaddingValues(
         start = bars.calculateStartPadding(direction),
         top = bars.calculateTopPadding(),
         end = bars.calculateEndPadding(direction),
-        bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 76.dp,
+        bottom = bottom,
     )
 }
 
+/** Whether the page is light behind each system bar, so its icons can be dark there. */
+data class SystemBars(val lightAtTop: Boolean, val lightAtBottom: Boolean)
+
+private val ToolbarHeight = 60.dp
+
+/** Five full-size buttons and the margins beside them. */
+val LeastToolbarWidth = 290.dp
+
 const val StickerPixels = 320
 
+/** Printed on the foot of the page, in the page's own ink. */
 @Composable
-private fun Dock(
+private fun Toolbar(
+    page: MonthStyle,
     today: String,
     onToday: () -> Unit,
     onStickers: () -> Unit,
@@ -205,37 +260,46 @@ private fun Dock(
     onThemes: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val ink by animateColorAsState(page.ink)
+    val fill by animateColorAsState(page.todayFill)
+    val onFill by animateColorAsState(page.todayInk)
     Row(
         Modifier.navigationBarsPadding()
-            .padding(bottom = 12.dp)
-            .shadow(8.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = Color.Black.copy(alpha = 0.4f))
-            .background(colors.surfaceContainerLowest, CircleShape)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .wrapContentWidth()
+            .widthIn(max = 520.dp)
+            .fillMaxWidth()
+            .height(ToolbarHeight)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DockButton(Icons.Page, stringResource(Res.string.go_to_today), onToday) {
-            Text(today, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.labelSmall, color = colors.onSurface)
+        // Each may use a fifth of the width, so in a very narrow window they shrink and none is pushed out.
+        val fifth = Modifier.weight(1f, fill = false)
+        ToolbarButton(Icons.Page, stringResource(Res.string.go_to_today), onToday, ink, fifth) {
+            // Part of the icon, so it keeps the icon's size when the phone's text is larger.
+            val size = with(LocalDensity.current) { 11.dp.toSp() }
+            Text(today, Modifier.padding(top = 3.dp), color = ink, style = MaterialTheme.typography.labelSmall.copy(fontSize = size, lineHeight = size))
         }
-        DockButton(Icons.Sticker, stringResource(Res.string.stickers), onStickers)
-        DockButton(Icons.Add, stringResource(Res.string.new_event), onAdd, colors.primary, colors.onPrimary)
-        DockButton(Icons.Themes, stringResource(Res.string.themes), onThemes)
-        DockButton(Icons.Settings, stringResource(Res.string.settings), onSettings)
+        ToolbarButton(Icons.Sticker, stringResource(Res.string.stickers), onStickers, ink, fifth)
+        ToolbarButton(Icons.Add, stringResource(Res.string.new_event), onAdd, onFill, fifth, fill)
+        ToolbarButton(Icons.Themes, stringResource(Res.string.themes), onThemes, ink, fifth)
+        ToolbarButton(Icons.Settings, stringResource(Res.string.settings), onSettings, ink, fifth)
     }
 }
 
 @Composable
-private fun DockButton(
+private fun ToolbarButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    tint: Color,
+    modifier: Modifier,
     fill: Color = Color.Transparent,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
     inside: @Composable () -> Unit = {},
 ) {
     Box(
-        Modifier.size(50.dp)
+        modifier.size(50.dp)
             .clip(CircleShape)
             .background(fill)
             .clickable(role = Role.Button, onClick = onClick)

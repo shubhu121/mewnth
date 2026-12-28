@@ -10,12 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mewnth.render.TypeCase
+import app.mewnth.render.contrast
 import app.mewnth.theme.MonthStyle
 
 private val Night = Color(0xFF17131F)
@@ -93,10 +93,4 @@ private fun typography(title: FontFamily, text: FontFamily): Typography {
         labelMedium = base.labelMedium.dressed(text, 1.06f),
         labelSmall = base.labelSmall.dressed(text, 1.06f),
     )
-}
-
-fun contrast(a: Color, b: Color): Float {
-    val light = maxOf(a.luminance(), b.luminance())
-    val dark = minOf(a.luminance(), b.luminance())
-    return (light + 0.05f) / (dark + 0.05f)
 }
