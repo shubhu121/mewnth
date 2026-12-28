@@ -1,0 +1,80 @@
+package app.mewnth.model
+
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class RecurrenceTest {
+    private fun event(
+        start: LocalDate,
+        repeat: Repeat,
+        end: LocalDate = start,
+        until: LocalDate? = null,
+        skipped: Set<LocalDate> = emptySet(),
+    ) = CalendarEvent(1, "Event", "", start, null, end, null, repeat, until, null, skipped)
+
+    private fun CalendarEvent.starts(from: LocalDate, to: LocalDate) = occurrencesBetween(from, to).map { it.startDate }
+
+    private val january = LocalDate(2027, 1, 1) to LocalDate(2027, 1, 31)
+
+    @Test
+    fun aSingleEventShowsOnceAndOnlyInItsRange() {
+        val event = event(LocalDate(2027, 1, 14), Repeat.None)
+        assertEquals(listOf(LocalDate(2027, 1, 14)), event.starts(january.first, january.second))
+        assertEquals(emptyList(), event.starts(LocalDate(2027, 2, 1), LocalDate(2027, 2, 28)))
+    }
+
+    @Test
+    fun weeklyEventsKeepTheirWeekdayYearsLater() {
+        val event = event(LocalDate(2024, 2, 7), Repeat.Weekly)
+        assertEquals(
+            listOf(6, 13, 20, 27).map { LocalDate(2027, 1, it) },
+            event.starts(january.first, january.second),
+        )
+    }
+
+    @Test
+    fun fortnightlyEventsKeepTheirPhase() {
+        val event = event(LocalDate(2026, 12, 25), Repeat.Fortnightly)
+        assertEquals(listOf(LocalDate(2027, 1, 8), LocalDate(2027, 1, 22)), event.starts(january.first, january.second))
+    }
+
+    @Test
+    fun weekdayEventsSkipTheWeekend() {
+        val event = event(LocalDate(2027, 1, 1), Repeat.Weekdays)
+        assertEquals(
+            listOf(1, 4, 5, 6, 7, 8).map { LocalDate(2027, 1, it) },
+            event.starts(LocalDate(2027, 1, 1), LocalDate(2027, 1, 10)),
+        )
+    }
+
+    @Test
+    fun monthlyOnThe31stSkipsShortMonths() {
+        val event = event(LocalDate(2026, 12, 31), Repeat.Monthly)
+        assertEquals(
+            listOf(LocalDate(2027, 1, 31), LocalDate(2027, 3, 31)),
+            event.starts(LocalDate(2027, 1, 1), LocalDate(2027, 4, 30)),
+        )
+    }
+
+    @Test
+    fun aLeapDayBirthdayReturnsInLeapYears() {
+        val event = event(LocalDate(2024, 2, 29), Repeat.Yearly)
+        assertEquals(listOf(LocalDate(2028, 2, 29)), event.starts(LocalDate(2025, 1, 1), LocalDate(2029, 12, 31)))
+    }
+
+    @Test
+    fun aTripThatStartedLastMonthStillShows() {
+        val event = event(LocalDate(2026, 12, 29), Repeat.None, end = LocalDate(2027, 1, 3))
+        assertEquals(listOf(LocalDate(2026, 12, 29)), event.starts(january.first, january.second))
+    }
+
+    @Test
+    fun theEndOfASeriesAndSkippedDatesAreLeftOut() {
+        val event = event(
+            LocalDate(2027, 1, 4), Repeat.Daily,
+            until = LocalDate(2027, 1, 7), skipped = setOf(LocalDate(2027, 1, 5)),
+        )
+        assertEquals(listOf(4, 6, 7).map { LocalDate(2027, 1, it) }, event.starts(january.first, january.second))
+    }
+}

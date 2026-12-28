@@ -1,0 +1,158 @@
+{
+  "id": "pantry",
+  "name": "Pantry",
+  "tagline": "Pop and Pea eat their way through the year.",
+  "layout": "strip",
+  "fonts": {
+    "title": "fonts/nunito740.ttf",
+    "grid": "fonts/outfit570.ttf"
+  },
+  "months": [
+    {
+      "art": "months/01.webp",
+      "paper": "#FFEEC7",
+      "ink": "#4B2525",
+      "accent": "#B42F24",
+      "weekend": "#B42F24",
+      "todayFill": "#B42F24",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#e9b798",
+      "titleFont": "fonts/caprasimo.ttf"
+    },
+    {
+      "art": "months/02.webp",
+      "paper": "#FFD4E2",
+      "ink": "#4B2525",
+      "accent": "#842641",
+      "weekend": "#842641",
+      "todayFill": "#842641",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#dba2b3",
+      "titleFont": "fonts/oleoscript.ttf"
+    },
+    {
+      "art": "months/03.webp",
+      "paper": "#FFF4CD",
+      "ink": "#4B2525",
+      "accent": "#0B654C",
+      "weekend": "#0B654C",
+      "todayFill": "#0B654C",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#b8cba8",
+      "titleFont": "fonts/bangers.ttf"
+    },
+    {
+      "art": "months/04.webp",
+      "paper": "#E6EFB9",
+      "ink": "#4B2525",
+      "accent": "#804413",
+      "weekend": "#804413",
+      "todayFill": "#804413",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#c8bd89",
+      "titleFont": "fonts/breeSerif.ttf"
+    },
+    {
+      "art": "months/05.webp",
+      "paper": "#FFE9DA",
+      "ink": "#4B2525",
+      "accent": "#AA2E3B",
+      "weekend": "#AA2E3B",
+      "todayFill": "#AA2E3B",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#e6b3ac",
+      "titleFont": "fonts/chicle.ttf"
+    },
+    {
+      "art": "months/06.webp",
+      "paper": "#FFF4CE",
+      "ink": "#4B2525",
+      "accent": "#24613B",
+      "weekend": "#24613B",
+      "todayFill": "#24613B",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#bfc9a3",
+      "titleFont": "fonts/bowlbyonesc.ttf"
+    },
+    {
+      "art": "months/07.webp",
+      "paper": "#F3E2C6",
+      "ink": "#4B2525",
+      "accent": "#A7361F",
+      "weekend": "#A7361F",
+      "todayFill": "#A7361F",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#ddb096",
+      "titleFont": "fonts/leckerlione.ttf"
+    },
+    {
+      "art": "months/08.webp",
+      "paper": "#FFEFD9",
+      "ink": "#4B2525",
+      "accent": "#762653",
+      "weekend": "#762653",
+      "todayFill": "#762653",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#d7b5b2",
+      "titleFont": "fonts/bungee.ttf"
+    },
+    {
+      "art": "months/09.webp",
+      "paper": "#E1EBC5",
+      "ink": "#4B2525",
+      "accent": "#355B38",
+      "weekend": "#355B38",
+      "todayFill": "#355B38",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#afc19c",
+      "titleFont": "fonts/concertone.ttf"
+    },
+    {
+      "art": "months/10.webp",
+      "paper": "#FFD3A4",
+      "ink": "#4B2525",
+      "accent": "#943217",
+      "weekend": "#943217",
+      "todayFill": "#943217",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#e0a47b",
+      "titleFont": "fonts/yesevaone.ttf"
+    },
+    {
+      "art": "months/11.webp",
+      "paper": "#FBDCE8",
+      "ink": "#4B2525",
+      "accent": "#892141",
+      "weekend": "#892141",
+      "todayFill": "#892141",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#daa6b8",
+      "titleFont": "fonts/lilitaone.ttf"
+    },
+    {
+      "art": "months/12.webp",
+      "paper": "#FFF1CE",
+      "ink": "#4B2525",
+      "accent": "#8C2D1B",
+      "weekend": "#8C2D1B",
+      "todayFill": "#8C2D1B",
+      "todayInk": "#FFF6C9",
+      "backdrop": "#deb89a",
+      "titleFont": "fonts/dmserifdisplay.ttf"
+    }
+  ],
+  "stickers": [
+    "stickers/pop.webp",
+    "stickers/pea.webp",
+    "stickers/chai.webp",
+    "stickers/love.webp",
+    "stickers/frosty.webp",
+    "stickers/cookie.webp",
+    "stickers/berry.webp",
+    "stickers/toast.webp",
+    "stickers/melon.webp",
+    "stickers/corn.webp",
+    "stickers/noodles.webp",
+    "stickers/cake.webp"
+  ]
+}

@@ -21,12 +21,22 @@ android {
         versionName = "0.1.0"
     }
 
+    androidResources {
+        // The packs are already compressed, and stored files are read without unzipping.
+        noCompress += listOf("webp", "ttf")
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
+        }
+        // The release build, plus logging of start-up and frame times to logcat.
+        create("measure") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
         }
     }
 
@@ -51,4 +61,5 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.compose.ui)
 }

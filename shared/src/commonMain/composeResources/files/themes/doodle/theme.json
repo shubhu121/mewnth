@@ -1,0 +1,158 @@
+{
+  "id": "doodle",
+  "name": "Doodle",
+  "tagline": "Nori and Pip, up to no good.",
+  "layout": "card",
+  "fonts": {
+    "title": "fonts/PatrickHand-Regular.ttf",
+    "grid": "fonts/Pangolin-Regular.ttf"
+  },
+  "months": [
+    {
+      "art": "months/01.webp",
+      "paper": "#68BCFA",
+      "ink": "#1B1931",
+      "accent": "#1B1931",
+      "weekend": "#5C2332",
+      "todayFill": "#5C2332",
+      "todayInk": "#68BCFA",
+      "backdrop": "#dcecec",
+      "back": "backs/01.webp"
+    },
+    {
+      "art": "months/02.webp",
+      "paper": "#FF95AD",
+      "ink": "#1B1931",
+      "accent": "#1B1931",
+      "weekend": "#6C1237",
+      "todayFill": "#6C1237",
+      "todayInk": "#FF95AD",
+      "backdrop": "#ffe3da",
+      "back": "backs/02.webp"
+    },
+    {
+      "art": "months/03.webp",
+      "paper": "#A8DC72",
+      "ink": "#1B1931",
+      "accent": "#1B1931",
+      "weekend": "#1A453E",
+      "todayFill": "#1A453E",
+      "todayInk": "#A8DC72",
+      "backdrop": "#ebf3cd",
+      "back": "backs/03.webp"
+    },
+    {
+      "art": "months/04.webp",
+      "paper": "#C4A5FB",
+      "ink": "#1B1931",
+      "accent": "#1B1931",
+      "weekend": "#472B72",
+      "todayFill": "#472B72",
+      "todayInk": "#C4A5FB",
+      "backdrop": "#f1e6ec",
+      "back": "backs/04.webp"
+    },
+    {
+      "art": "months/05.webp",
+      "paper": "#FFAD29",
+      "ink": "#1B1931",
+      "accent": "#1B1931",
+      "weekend": "#642536",
+      "todayFill": "#642536",
+      "todayInk": "#FFAD29",
+      "backdrop": "#ffe8bc",
+      "back": "backs/05.webp"
+    },
+    {
+      "art": "months/06.webp",
+      "paper": "#326AC5",
+      "ink": "#FFFDF0",
+      "accent": "#FFFDF0",
+      "weekend": "#FFF39D",
+      "todayFill": "#FFF39D",
+      "todayInk": "#326AC5",
+      "backdrop": "#d0d9e0",
+      "back": "backs/06.webp"
+    },
+    {
+      "art": "months/07.webp",
+      "paper": "#1E716C",
+      "ink": "#FFFDF0",
+      "accent": "#FFFDF0",
+      "weekend": "#FFF39D",
+      "todayFill": "#FFF39D",
+      "todayInk": "#1E716C",
+      "backdrop": "#cbdacb",
+      "back": "backs/07.webp"
+    },
+    {
+      "art": "months/08.webp",
+      "paper": "#30266B",
+      "ink": "#FFFDF0",
+      "accent": "#FFFDF0",
+      "weekend": "#FFF39D",
+      "todayFill": "#FFF39D",
+      "todayInk": "#30266B",
+      "backdrop": "#cfc9cb",
+      "back": "backs/08.webp"
+    },
+    {
+      "art": "months/09.webp",
+      "paper": "#FC784C",
+      "ink": "#1B1931",
+      "accent": "#1B1931",
+      "weekend": "#5D102C",
+      "todayFill": "#5D102C",
+      "todayInk": "#FC784C",
+      "backdrop": "#fedcc4",
+      "back": "backs/09.webp"
+    },
+    {
+      "art": "months/10.webp",
+      "paper": "#AB83EF",
+      "ink": "#1B1931",
+      "accent": "#1B1931",
+      "weekend": "#3F164F",
+      "todayFill": "#3F164F",
+      "todayInk": "#AB83EF",
+      "backdrop": "#ecdfea",
+      "back": "backs/10.webp"
+    },
+    {
+      "art": "months/11.webp",
+      "paper": "#921A49",
+      "ink": "#FFFDF0",
+      "accent": "#FFFDF0",
+      "weekend": "#FFF39D",
+      "todayFill": "#FFF39D",
+      "todayInk": "#921A49",
+      "backdrop": "#e6c6c3",
+      "back": "backs/11.webp"
+    },
+    {
+      "art": "months/12.webp",
+      "paper": "#CE2732",
+      "ink": "#FFFDF0",
+      "accent": "#FFFDF0",
+      "weekend": "#FFF39D",
+      "todayFill": "#FFF39D",
+      "todayInk": "#CE2732",
+      "backdrop": "#f4c9be",
+      "back": "backs/12.webp"
+    }
+  ],
+  "stickers": [
+    "stickers/nori.webp",
+    "stickers/pip.webp",
+    "stickers/love.webp",
+    "stickers/bloom.webp",
+    "stickers/flutter.webp",
+    "stickers/snack.webp",
+    "stickers/wish.webp",
+    "stickers/letter.webp",
+    "stickers/rain.webp",
+    "stickers/lamp.webp",
+    "stickers/nap.webp",
+    "stickers/magic.webp"
+  ]
+}

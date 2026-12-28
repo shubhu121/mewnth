@@ -1,0 +1,146 @@
+{
+  "id": "riso",
+  "name": "Riso",
+  "tagline": "A swift on the wing, in two inks.",
+  "layout": "split",
+  "fonts": {
+    "title": "fonts/lilitaone.ttf",
+    "grid": "fonts/barlowcondensed.ttf"
+  },
+  "months": [
+    {
+      "art": "months/01.webp",
+      "paper": "#FFB325",
+      "ink": "#211B35",
+      "accent": "#59233F",
+      "weekend": "#59233F",
+      "todayFill": "#211B35",
+      "todayInk": "#FFB325",
+      "backdrop": "#d0cecd"
+    },
+    {
+      "art": "months/02.webp",
+      "paper": "#752448",
+      "ink": "#FFF4D9",
+      "accent": "#FFF2A6",
+      "weekend": "#FFF2A6",
+      "todayFill": "#FFF4D9",
+      "todayInk": "#752448",
+      "backdrop": "#e7c7b8"
+    },
+    {
+      "art": "months/03.webp",
+      "paper": "#C2D955",
+      "ink": "#211B35",
+      "accent": "#174136",
+      "weekend": "#174136",
+      "todayFill": "#211B35",
+      "todayInk": "#C2D955",
+      "backdrop": "#cad2bb"
+    },
+    {
+      "art": "months/04.webp",
+      "paper": "#203694",
+      "ink": "#FFF4D9",
+      "accent": "#FFF2A6",
+      "weekend": "#FFF2A6",
+      "todayFill": "#FFF4D9",
+      "todayInk": "#203694",
+      "backdrop": "#d1cacb"
+    },
+    {
+      "art": "months/05.webp",
+      "paper": "#FF9894",
+      "ink": "#211B35",
+      "accent": "#5A1C38",
+      "weekend": "#5A1C38",
+      "todayFill": "#211B35",
+      "todayInk": "#FF9894",
+      "backdrop": "#cdd9bb"
+    },
+    {
+      "art": "months/06.webp",
+      "paper": "#FC742D",
+      "ink": "#211B35",
+      "accent": "#30204A",
+      "weekend": "#30204A",
+      "todayFill": "#211B35",
+      "todayInk": "#FC742D",
+      "backdrop": "#d3cac6"
+    },
+    {
+      "art": "months/07.webp",
+      "paper": "#9ADDBB",
+      "ink": "#211B35",
+      "accent": "#223476",
+      "weekend": "#223476",
+      "todayFill": "#211B35",
+      "todayInk": "#9ADDBB",
+      "backdrop": "#cececb"
+    },
+    {
+      "art": "months/08.webp",
+      "paper": "#FFCA35",
+      "ink": "#211B35",
+      "accent": "#12393A",
+      "weekend": "#12393A",
+      "todayFill": "#211B35",
+      "todayInk": "#FFCA35",
+      "backdrop": "#cbcdba"
+    },
+    {
+      "art": "months/09.webp",
+      "paper": "#C7AEFF",
+      "ink": "#211B35",
+      "accent": "#381656",
+      "weekend": "#381656",
+      "todayFill": "#211B35",
+      "todayInk": "#C7AEFF",
+      "backdrop": "#d5c7c4"
+    },
+    {
+      "art": "months/10.webp",
+      "paper": "#252D6A",
+      "ink": "#FFF4D9",
+      "accent": "#FFF2A6",
+      "weekend": "#FFF2A6",
+      "todayFill": "#FFF4D9",
+      "todayInk": "#252D6A",
+      "backdrop": "#cad0bc"
+    },
+    {
+      "art": "months/11.webp",
+      "paper": "#FACA38",
+      "ink": "#211B35",
+      "accent": "#582050",
+      "weekend": "#582050",
+      "todayFill": "#211B35",
+      "todayInk": "#FACA38",
+      "backdrop": "#d6c8c2"
+    },
+    {
+      "art": "months/12.webp",
+      "paper": "#A11C44",
+      "ink": "#FFF4D9",
+      "accent": "#FFF2A6",
+      "weekend": "#FFF2A6",
+      "todayFill": "#FFF4D9",
+      "todayInk": "#A11C44",
+      "backdrop": "#cad4bc"
+    }
+  ],
+  "stickers": [
+    "stickers/swift.webp",
+    "stickers/perch.webp",
+    "stickers/sun.webp",
+    "stickers/seed.webp",
+    "stickers/flower.webp",
+    "stickers/cherries.webp",
+    "stickers/airmail.webp",
+    "stickers/lantern.webp",
+    "stickers/star.webp",
+    "stickers/love.webp",
+    "stickers/fish.webp",
+    "stickers/bauble.webp"
+  ]
+}

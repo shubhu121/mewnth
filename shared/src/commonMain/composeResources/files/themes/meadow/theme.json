@@ -1,0 +1,146 @@
+{
+  "id": "meadow",
+  "name": "Meadow",
+  "tagline": "Golu and Mint take the long way home.",
+  "layout": "postcard",
+  "fonts": {
+    "title": "fonts/dmserifdisplay.ttf",
+    "grid": "fonts/outfit570.ttf"
+  },
+  "months": [
+    {
+      "art": "months/01.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#306451",
+      "weekend": "#306451",
+      "todayFill": "#306451",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#cfd2b7"
+    },
+    {
+      "art": "months/02.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#AD3F51",
+      "weekend": "#AD3F51",
+      "todayFill": "#AD3F51",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#eccab7"
+    },
+    {
+      "art": "months/03.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#506D2B",
+      "weekend": "#506D2B",
+      "todayFill": "#506D2B",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#d7d4ae"
+    },
+    {
+      "art": "months/04.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#21667B",
+      "weekend": "#21667B",
+      "todayFill": "#21667B",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#ccd3c0"
+    },
+    {
+      "art": "months/05.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#A04629",
+      "weekend": "#A04629",
+      "todayFill": "#A04629",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#e9cbad"
+    },
+    {
+      "art": "months/06.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#285778",
+      "weekend": "#285778",
+      "todayFill": "#285778",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#cecfc0"
+    },
+    {
+      "art": "months/07.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#00756E",
+      "weekend": "#00756E",
+      "todayFill": "#00756E",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#c4d6bd"
+    },
+    {
+      "art": "months/08.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#434778",
+      "weekend": "#434778",
+      "todayFill": "#434778",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#d4cbc0"
+    },
+    {
+      "art": "months/09.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#84622A",
+      "weekend": "#84622A",
+      "todayFill": "#84622A",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#e3d2ae"
+    },
+    {
+      "art": "months/10.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#A43F24",
+      "weekend": "#A43F24",
+      "todayFill": "#A43F24",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#eacaac"
+    },
+    {
+      "art": "months/11.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#8C3350",
+      "weekend": "#8C3350",
+      "todayFill": "#8C3350",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#e5c7b6"
+    },
+    {
+      "art": "months/12.webp",
+      "paper": "#FFF9EC",
+      "ink": "#3E3029",
+      "accent": "#4C4684",
+      "weekend": "#4C4684",
+      "todayFill": "#4C4684",
+      "todayInk": "#FFF9EC",
+      "backdrop": "#d6cbc2"
+    }
+  ],
+  "stickers": [
+    "stickers/golu.webp",
+    "stickers/happy.webp",
+    "stickers/mint.webp",
+    "stickers/wish.webp",
+    "stickers/chai.webp",
+    "stickers/petal.webp",
+    "stickers/sprig.webp",
+    "stickers/mango.webp",
+    "stickers/story.webp",
+    "stickers/toadstool.webp",
+    "stickers/camp.webp",
+    "stickers/fir.webp"
+  ]
+}

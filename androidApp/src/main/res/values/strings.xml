@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Mewnth</string>
+    <string name="reminders">Reminders</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_today_detail">Today’s date with this month’s art</string>
+    <string name="widget_upcoming">Coming up</string>
+    <string name="widget_upcoming_detail">Today and your next events</string>
+    <string name="widget_month">Month</string>
+    <string name="widget_month_detail">The whole month. Tap a day to open it.</string>
+    <string name="widget_theme">Widget theme</string>
+    <string name="widget_theme_follow">Same as the app</string>
 </resources>

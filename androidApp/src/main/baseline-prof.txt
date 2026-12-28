@@ -1,0 +1,9 @@
+HSPLapp/mewnth/**;->**(**)**
+Lapp/mewnth/**;
+HSPLandroidx/compose/animation/core/**;->**(**)**
+HSPLandroidx/compose/foundation/gestures/**;->**(**)**
+HSPLandroidx/compose/ui/text/**;->**(**)**
+HSPLandroidx/compose/ui/graphics/**;->**(**)**
+HSPLapp/cash/sqldelight/**;->**(**)**
+HSPLkotlinx/datetime/**;->**(**)**
+HSPLkotlinx/serialization/json/**;->**(**)**
