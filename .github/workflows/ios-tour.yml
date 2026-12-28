@@ -48,7 +48,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing -project Mewnth.xcodeproj -scheme Mewnth -configuration Release \
             -destination "id=$PHONE" -derivedDataPath build CODE_SIGN_IDENTITY=- ENABLE_TESTABILITY=NO \
-            > build.log 2>&1 || { grep -E 'error|e: |FAILED|warning: .*Mewnth' build.log | head -60; tail -40 build.log; exit 1; }
+            > build.log 2>&1 || { grep -E 'error|e: |FAILED|warning: .*Mewnth' build.log | sort -u | head -80; tail -25 build.log; exit 1; }
       - name: Tour
         working-directory: iosApp
         run: |
