@@ -13,6 +13,7 @@ import app.mewnth.render.PageRoom
 import app.mewnth.ui.App
 import app.mewnth.ui.CalendarState
 import app.mewnth.ui.Sheet
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
 import java.util.Locale
@@ -42,6 +43,21 @@ class OpenDayTest {
             scene.run(2516, 5000)
             assertEquals(YearMonth(2028, 6), state.deck.month)
             assertEquals(Sheet.Day(LocalDate(2028, 6, 9)), state.sheet)
+        }
+    }
+
+    @Test
+    fun askingForTheSameMonthAgainWorksAfterATurnWasInterrupted() {
+        Locale.setDefault(Locale.UK)
+        ImageComposeScene(540, 1200, Density(1.3f)) { App(state) }.use { scene ->
+            scene.run(0, 200)
+            state.deck.request(YearMonth(2027, 3))
+            scene.run(216, 280)
+            runBlocking { state.deck.drag(0.4f) }
+            scene.run(296, 600)
+            state.deck.request(YearMonth(2027, 3))
+            scene.run(616, 3000)
+            assertEquals(YearMonth(2027, 3), state.deck.month)
         }
     }
 

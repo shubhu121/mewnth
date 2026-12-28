@@ -94,7 +94,8 @@ struct WidgetContent {
             return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
         }
         guard let start = day(event.start), let end = day(event.end) else { return nil }
-        let begin = event.minute.flatMap { calendar.date(byAdding: .minute, value: $0, to: start) } ?? start
+        // The time on the clock, not minutes since midnight, which differ on the day the clocks change.
+        let begin = event.minute.flatMap { calendar.date(bySettingHour: $0 / 60, minute: $0 % 60, second: 0, of: start) } ?? start
         return Event(title: event.title, start: begin, end: max(begin, end), allDay: event.minute == nil)
     }
 

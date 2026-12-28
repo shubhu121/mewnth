@@ -116,16 +116,21 @@ class DeckState(initial: YearMonth) {
     }
 
     /** A month to turn to, set from outside the screen. The deck turns once it is on screen and has frames to draw. */
-    var requested by mutableStateOf<YearMonth?>(null)
-        private set
+    private var requested by mutableStateOf<Request?>(null)
+
+    private class Request(val month: YearMonth)
 
     fun request(month: YearMonth) {
-        requested = month
+        requested = Request(month)
     }
 
-    internal suspend fun followRequests() = snapshotFlow { requested }.filterNotNull().collectLatest { month ->
-        turnTo(month)
-        if (requested == month) requested = null
+    /** A finger on the page interrupts a turn. That request is over then, but a newer one still counts. */
+    internal suspend fun followRequests() = snapshotFlow { requested }.filterNotNull().collectLatest { request ->
+        try {
+            turnTo(request.month)
+        } finally {
+            if (requested === request) requested = null
+        }
     }
 
     /** Turns to a month, riffling through at most the last two pages on the way. */
