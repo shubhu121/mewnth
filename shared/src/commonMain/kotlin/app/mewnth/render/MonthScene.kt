@@ -6,8 +6,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import app.mewnth.model.MonthGrid
-import app.mewnth.model.Occurrence
 import app.mewnth.platform.LocaleInfo
+import app.mewnth.theme.ArtFacts
 import app.mewnth.theme.LayoutKind
 import app.mewnth.theme.MonthStyle
 import kotlinx.datetime.LocalDate
@@ -26,7 +26,7 @@ data class MonthScene(
     val today: LocalDate?,
     val rightToLeft: Boolean = false,
     val marks: Map<LocalDate, Int> = emptyMap(),
-    val notes: List<Occurrence> = emptyList(),
+    val art: ArtFacts = ArtFacts(),
     val stickers: Map<LocalDate, StickerOnDate> = emptyMap(),
 ) {
     val monthNumber: Int get() = grid.month.month.number

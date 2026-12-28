@@ -1,0 +1,48 @@
+package app.mewnth
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.LocalPlatformWindowInsets
+import androidx.compose.ui.platform.PlatformInsets
+import androidx.compose.ui.platform.PlatformWindowInsets
+import androidx.compose.ui.unit.Density
+
+/** A phone screen to lay the app out on. Bars are in dp. */
+class Screen(
+    val name: String,
+    val width: Int,
+    val height: Int,
+    val density: Float,
+    private val statusBar: Int = 32,
+    private val navigationBar: Int = 24,
+    private val fontScale: Float = 1f,
+) {
+    fun scene(content: @Composable () -> Unit) = ImageComposeScene(width, height, Density(density, fontScale)) { Bars(content) }
+
+    @OptIn(InternalComposeUiApi::class)
+    @Composable
+    private fun Bars(content: @Composable () -> Unit) {
+        val insets = object : PlatformWindowInsets {
+            override val statusBars = PlatformInsets(0, (statusBar * density).toInt(), 0, 0)
+            override val navigationBars = PlatformInsets(0, 0, 0, (navigationBar * density).toInt())
+            override val systemBars = PlatformInsets(0, (statusBar * density).toInt(), 0, (navigationBar * density).toInt())
+        }
+        CompositionLocalProvider(LocalPlatformWindowInsets provides insets, content = content)
+    }
+
+    companion object {
+        /** shubhu's phone: 1080 by 2340, gesture navigation. */
+        val Phone = Screen("phone", 720, 1560, 1.75f)
+        val All = listOf(
+            Phone,
+            Screen("tall", 720, 1680, 1.75f),
+            Screen("short", 720, 1280, 2f, statusBar = 24, navigationBar = 48),
+            Screen("narrow", 640, 1136, 2f, statusBar = 24, navigationBar = 48),
+            Screen("large-text", 720, 1560, 1.75f, fontScale = 1.6f),
+            Screen("landscape", 1560, 720, 1.75f, statusBar = 24),
+            Screen("tablet", 1200, 1600, 1.5f, statusBar = 24),
+        )
+    }
+}

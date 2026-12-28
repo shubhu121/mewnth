@@ -33,9 +33,10 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import app.mewnth.data.ThemeLibrary
 import app.mewnth.data.rememberImage
@@ -67,7 +69,8 @@ import app.mewnth.render.PageGeometry
 import app.mewnth.render.TypeCase
 import app.mewnth.render.imageFit
 import app.mewnth.render.layoutFor
-import app.mewnth.render.paintDesk
+import app.mewnth.render.PageRoom
+import app.mewnth.theme.LayoutKind
 import app.mewnth.theme.ThemePack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -138,7 +141,7 @@ class DeckState(initial: YearMonth) {
     }
 }
 
-/** The calendar as an object on a desk: a pile of month pages that can be turned, tapped, and stuck on. */
+/** A pile of month pages, each as large as the screen, that can be turned, tapped, and stuck on. */
 @Composable
 fun MonthDeck(
     state: DeckState,
@@ -148,7 +151,6 @@ fun MonthDeck(
     onDayClick: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
     margins: PaddingValues = PaddingValues(),
-    dim: Float = 0f,
     hitTester: DayHitTester? = null,
     onPictureShown: () -> Unit = {},
 ) {
@@ -180,20 +182,14 @@ fun MonthDeck(
                 desk.height - margins.calculateBottomPadding().toPx(),
             )
         }
-        fun geometry(rows: Int, monthNumber: Int) =
-            layout.geometry(clear.size, rows, monthNumber, rightToLeft).movedBy(clear.topLeft)
-        val fixed = remember(layout, clear, rightToLeft) { geometry(5, 1) }
+        val room = PageRoom(desk, clear)
 
-        fun DrawScope.blended(color: (Int) -> Color): Color {
-            val under = floor(state.position.value).toInt()
-            return lerp(color(under), color(under + 1), state.position.value - under)
-        }
-        fun style(page: Int) = pack.style(state.monthAt(page))
-
+        // Only seen while a page is off the pile, and above the card of a stand.
         Spacer(
             Modifier.fillMaxSize().drawBehind {
-                paintDesk(pack.layout, lerp(blended { style(it).backdrop }, Color(0xFF17131F), dim), fixed)
-                with(layout) { paintBehind(blended { style(it).accent }, fixed) }
+                val under = floor(state.position.value).toInt()
+                val wall = { page: Int -> pack.style(state.monthAt(page)).backdrop }
+                drawRect(lerp(wall(under), wall(under + 1), state.position.value - under))
             },
         )
 
@@ -209,8 +205,8 @@ fun MonthDeck(
         val pages = PageOffsets.take(ready).map { state.anchor + it }.map { page ->
             key(page) {
                 val scene = sceneFor(state.monthAt(page))
-                val geometry = remember(layout, clear, scene.grid.rows, scene.monthNumber, rightToLeft) {
-                    geometry(scene.grid.rows, scene.monthNumber)
+                val geometry = remember(layout, room, scene.grid.rows, scene.monthNumber, rightToLeft, scene.art) {
+                    layout.geometry(room, scene.grid.rows, scene.monthNumber, rightToLeft, scene.art)
                 }
                 PageOnDeck(page, scene, geometry)
             }
@@ -222,7 +218,7 @@ fun MonthDeck(
             onPictureShown()
         }
         fun dayAt(point: Offset): LocalDate? =
-            currentPage.run { geometry.grid.dateAt(scene.grid, point - geometry.page.topLeft) }
+            currentPage.run { geometry.grid.dateAt(scene.grid, point) }
 
         Layout(
             modifier = Modifier
@@ -238,28 +234,17 @@ fun MonthDeck(
                 },
             content = {
                 for (page in pages) key(page.number) {
-                    DeckPage(state, page, layout, motion, type, pack, themes, desk)
+                    DeckPage(state, page, layout, motion, type, pack, themes)
                 }
             },
         ) { measurables, constraints ->
             val placeables = measurables.map { it.measure(Constraints()) }
             layout(constraints.maxWidth, constraints.maxHeight) {
                 placeables.forEachIndexed { index, placeable ->
-                    val page = pages[index]
-                    placeable.place(
-                        page.geometry.page.left.roundToInt(),
-                        page.geometry.page.top.roundToInt(),
-                        motion.depth(page.number - state.position.value),
-                    )
+                    placeable.place(0, 0, zIndex = -pages[index].number.toFloat())
                 }
             }
         }
-
-        Spacer(
-            Modifier.fillMaxSize().drawBehind {
-                with(layout) { paintInFront(blended { style(it).accent }, fixed) }
-            },
-        )
 
         val settledPage by produceState<Int?>(null, state.anchor) {
             value = null
@@ -302,18 +287,24 @@ private fun DeckPage(
     type: TypeCase,
     pack: ThemePack,
     themes: ThemeLibrary,
-    desk: Size,
 ) {
     val (page, scene, geometry) = onDeck
     val visible by remember(state, motion) { derivedStateOf { motion.isVisible(page - state.position.value) } }
     val showsBack by remember(state, motion) { derivedStateOf { motion.showsBack(page - state.position.value) } }
+    val sheet = remember(geometry.paper) { SheetShape(geometry.paper) }
     Box(
-        Modifier.sizePx(geometry.page.size).graphicsLayer {
+        Modifier.sizePx(geometry.page).graphicsLayer {
+            val offset = page - state.position.value
             alpha = if (visible) 1f else 0f
-            with(motion) { move(page - state.position.value, page, desk, geometry.page) }
+            if (offset < 0f) {
+                val loose = (-offset * 8).coerceAtMost(1f)
+                shape = sheet.withCorners(if (pack.layout == LayoutKind.Split) 0f else geometry.page.width * 0.05f * loose)
+                clip = pack.layout == LayoutKind.Card || pack.layout == LayoutKind.Postcard || pack.layout == LayoutKind.Strip
+                shadowElevation = 18f * density * loose
+                with(motion) { leave(-offset, geometry.page) }
+            }
         },
     ) {
-        PaperShadow(geometry, layout)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (showsBack) 0f else 1f }) {
             PageFace(scene, geometry, layout, type, pack, themes) { motion.artRise(page - state.position.value) }
         }
@@ -326,8 +317,7 @@ private fun DeckPage(
                         rotationY = 180f
                     }
                     .drawBehind {
-                        val radius = geometry.page.width * 0.075f
-                        drawRoundRect(scene.style.paper, cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius))
+                        drawRect(scene.style.paper)
                         image?.let { imageFit(it, Rect(center, this.size.width * 0.48f)) }
                     },
             )
@@ -361,21 +351,15 @@ fun PageFace(
             .graphicsLayer { translationY = (1f - artRise()) * geometry.art.height * 0.9f }
             .drawBehind { art?.let { with(layout) { paintArt(scene, geometry, it) } } },
     )
-    Spacer(Modifier.fillMaxSize().drawBehind { with(layout) { paintOverArt(scene, geometry, type) } })
+    Spacer(Modifier.fillMaxSize().drawBehind { with(layout) { paintOverArt(scene, geometry) } })
 }
 
-@Composable
-fun PaperShadow(geometry: PageGeometry, layout: MonthLayout) {
-    val shape = layout.paperShape(geometry)
-    val elevation = geometry.page.width * 0.022f
-    Spacer(
-        Modifier.placePx(geometry.paper).graphicsLayer {
-            shadowElevation = elevation
-            this.shape = shape
-            ambientShadowColor = Color.Black.copy(alpha = 0.7f)
-            spotShadowColor = Color.Black.copy(alpha = 0.7f)
-        },
-    )
+/** The outline of the paper on a page, for its shadow and its corners. */
+private class SheetShape(private val paper: Rect, private val corner: Float = 0f) : Shape {
+    fun withCorners(radius: Float) = if (radius == corner) this else SheetShape(paper, radius)
+
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        if (corner == 0f) Outline.Rectangle(paper) else Outline.Rounded(RoundRect(paper, CornerRadius(corner)))
 }
 
 @Composable
@@ -388,7 +372,7 @@ private fun DaySemantics(
     val words = pageWords()
     for (day in 1..scene.grid.dayCount) {
         val date = LocalDate(scene.grid.month.year, scene.grid.month.month, day)
-        val rect = geometry.grid.dayRect(scene.grid, date).translate(geometry.page.topLeft)
+        val rect = geometry.grid.dayRect(scene.grid, date)
         Spacer(
             Modifier.placePx(rect).semantics {
                 contentDescription = words.day(scene.locale.longDate(date), scene.marks[date] ?: 0, date == scene.today)

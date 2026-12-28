@@ -73,10 +73,11 @@ fun StickerTray(
     hand: StickerHand,
     onDrop: (image: String, rootPosition: Offset) -> Unit,
     onClose: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val stickers = remember(first.id) { themes.stickers(first) }
     Column(
-        Modifier.fillMaxWidth()
+        modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.extraLarge.copy(
                 bottomStart = androidx.compose.foundation.shape.ZeroCornerSize,
                 bottomEnd = androidx.compose.foundation.shape.ZeroCornerSize,

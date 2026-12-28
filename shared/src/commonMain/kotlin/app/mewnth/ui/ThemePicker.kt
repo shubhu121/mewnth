@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,7 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -40,8 +39,8 @@ import androidx.compose.ui.unit.dp
 import app.mewnth.data.ThemeLibrary
 import app.mewnth.platform.LocaleInfo
 import app.mewnth.render.MonthScene
+import app.mewnth.render.PageRoom
 import app.mewnth.render.layoutFor
-import app.mewnth.render.paintDesk
 import app.mewnth.resources.Res
 import app.mewnth.resources.theme_in_use
 import app.mewnth.resources.theme_use
@@ -123,19 +122,13 @@ fun ThemePreview(pack: ThemePack, scene: MonthScene, themes: ThemeLibrary, modif
     val rightToLeft = LocalLayoutDirection.current == LayoutDirection.Rtl
     BoxWithConstraints(modifier) {
         val desk = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
-        val geometry = remember(layout, desk, scene.grid.rows, scene.monthNumber) {
-            layout.geometry(desk, scene.grid.rows, scene.monthNumber, rightToLeft)
+        val geometry = remember(layout, desk, scene.grid.rows, scene.monthNumber, scene.art) {
+            val edge = desk.width * 0.035f
+            val clear = Rect(0f, edge, desk.width, desk.height - edge)
+            layout.geometry(PageRoom(desk, clear), scene.grid.rows, scene.monthNumber, rightToLeft, scene.art)
         }
-        Spacer(
-            Modifier.fillMaxSize().drawBehind {
-                paintDesk(pack.layout, scene.style.backdrop, geometry)
-                with(layout) { paintBehind(scene.style.accent, geometry) }
-            },
-        )
-        Box(Modifier.placePx(geometry.page)) {
-            PaperShadow(geometry, layout)
+        Box(Modifier.fillMaxSize().background(scene.style.backdrop)) {
             PageFace(scene, geometry, layout, type, pack, themes)
         }
-        Spacer(Modifier.fillMaxSize().drawBehind { with(layout) { paintInFront(scene.style.accent, geometry) } })
     }
 }

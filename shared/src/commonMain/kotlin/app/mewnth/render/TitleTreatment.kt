@@ -17,7 +17,9 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 /** Letters the month name in one of twelve ways, so a strip is recognisable before it is read. */
-internal fun DrawScope.paintTitleTreatment(scene: MonthScene, box: Rect, type: TypeCase) {
+internal fun DrawScope.paintTitleTreatment(scene: MonthScene, room: Rect, type: TypeCase) {
+    val scale = minOf(room.width / 88, room.height / 38)
+    val box = Rect(Offset(room.center.x - 44 * scale, room.top + (room.height - 37 * scale) / 2), Size(88 * scale, 37 * scale))
     val name = scene.monthName
     val font = type.titleOf(scene)
     val accent = scene.style.accent

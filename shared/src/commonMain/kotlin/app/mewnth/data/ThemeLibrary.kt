@@ -9,6 +9,7 @@ import app.mewnth.platform.Platform
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import app.mewnth.render.TypeCase
+import app.mewnth.theme.ArtFacts
 import app.mewnth.theme.FontCoverage
 import app.mewnth.theme.MonthStyle
 import app.mewnth.theme.ThemePack
@@ -18,12 +19,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.YearMonth
+import kotlinx.datetime.number
 import kotlinx.serialization.json.Json
 
 /** Loads the bundled theme packs. Art is decoded off the main thread and kept in a small cache. */
 class ThemeLibrary(private val platform: Platform) {
     private val json = Json { ignoreUnknownKeys = true }
     private val packs = MutableStateFlow(emptyMap<String, ThemePack>())
+    private val facts = MutableStateFlow(emptyMap<String, List<ArtFacts>>())
     private val fonts = MutableStateFlow(emptyMap<String, FontFamily>())
     private val coverage = MutableStateFlow(emptyMap<String, FontCoverage>())
     private val images = ImageCache(MaxCachedPixels)
@@ -37,6 +41,10 @@ class ThemeLibrary(private val platform: Platform) {
             json.decodeFromString(platform.readAsset("themes/$known/theme.json").decodeToString())
         }
     }
+
+    fun artFacts(pack: ThemePack, month: YearMonth): ArtFacts = facts.remember(pack.id) {
+        json.decodeFromString<List<ArtFacts>>(platform.readAsset("art/${pack.id}.json").decodeToString())
+    }[month.month.number - 1]
 
     fun font(pack: ThemePack, file: String): FontFamily =
         fonts.remember("${pack.id}/$file") { platform.fontFamily("themes/${pack.id}/$file") }

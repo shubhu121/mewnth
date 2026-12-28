@@ -1,15 +1,9 @@
 package app.mewnth
 
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.use
-import app.mewnth.render.layoutFor
-import app.mewnth.theme.LayoutKind
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.runDesktopComposeUiTest
 import app.mewnth.ui.App
 import app.mewnth.ui.CalendarState
 import kotlinx.datetime.LocalDate
@@ -18,38 +12,32 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class StickerDragTest {
-    @OptIn(ExperimentalComposeUiApi::class)
+    @OptIn(ExperimentalTestApi::class)
     @Test
     fun aStickerLandsOnTheDateWhereTheFingerLifts() {
         Locale.setDefault(Locale.UK)
-        val app = Mewnth(TestPlatform())
-        val state = CalendarState(app, fixedClock(LocalDate(2027, 1, 15)))
-        state.stickerTrayOpen = true
-        val density = 1.75f
-        val geometry = layoutFor(LayoutKind.Card).geometry(Size(720f, 1600f - 76 * density), rows = 5, monthNumber = 1, rightToLeft = false)
-        // January 2027 starts on a Friday, so with Monday first the 12th is in the second column of the third row.
-        val target = geometry.grid.cellRect(column = 1, row = 2).center + geometry.page.topLeft
-
-        ImageComposeScene(720, 1600, Density(density)) { App(state) }.use { scene ->
-            var time = 0L
-            fun frames(count: Int) = repeat(count) {
-                scene.render(time * 1_000_000)
-                time += 16
-                Thread.sleep(2)
+        for (theme in listOf("doodle", "meadow", "peekaboo", "riso", "pantry")) for (day in listOf(1, 12, 30, 31)) {
+            val app = Mewnth(TestPlatform())
+            app.settings.setTheme(theme)
+            val state = CalendarState(app, fixedClock(LocalDate(2027, 5, 15)))
+            state.stickerTrayOpen = true
+            // May 2027 has six weeks when they start on a Monday, so its last days are the lowest a date can be.
+            runDesktopComposeUiTest(width = 720, height = 1560) {
+                setContent { App(state) }
+                waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("31 May", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+                val target = onNode(hasContentDescription(" $day May", substring = true)).fetchSemanticsNode().boundsInRoot.center
+                val sticker = onNode(hasContentDescription(app.themes.pack(theme).stickers.first().substringAfter('/').substringBefore('.')))
+                val origin = sticker.fetchSemanticsNode().boundsInRoot.topLeft
+                sticker.performTouchInput {
+                    val from = center
+                    down(from)
+                    for (step in 1..6) moveTo(from + (target - origin - from) * (step / 8f))
+                    updatePointerTo(0, target - origin)
+                    up()
+                }
+                waitUntil(timeoutMillis = 5_000) { app.events.contents.value.stickers.isNotEmpty() }
             }
-            fun touch(type: PointerEventType, at: Offset) =
-                scene.sendPointerEvent(type, at, timeMillis = time, type = PointerType.Touch)
-            frames(60)
-            val sticker = Offset(52 * density, 1600 - 50 * density)
-            touch(PointerEventType.Press, sticker)
-            frames(2)
-            for (step in 1..6) {
-                touch(PointerEventType.Move, sticker + (target - sticker) * (step / 8f))
-                frames(1)
-            }
-            touch(PointerEventType.Release, target)
-            frames(40)
+            assertEquals(listOf(LocalDate(2027, 5, day)), app.events.contents.value.stickers.keys.toList(), theme)
         }
-        assertEquals(listOf(LocalDate(2027, 1, 12)), app.events.contents.value.stickers.keys.toList())
     }
 }

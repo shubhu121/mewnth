@@ -1,0 +1,14 @@
+[
+  {"left": 0.098, "top": 0.103, "right": 0.82, "bottom": 0.856, "topLight": 0.0},
+  {"left": 0.104, "top": 0.112, "right": 0.859, "bottom": 0.858, "topLight": 0.02},
+  {"left": 0.128, "top": 0.13, "right": 0.872, "bottom": 0.871, "topLight": 0.0},
+  {"left": 0.145, "top": 0.081, "right": 0.852, "bottom": 0.851, "topLight": 0.02},
+  {"left": 0.123, "top": 0.049, "right": 0.877, "bottom": 0.872, "topLight": 0.03},
+  {"left": 0.118, "top": 0.126, "right": 0.888, "bottom": 0.87, "topLight": 0.02},
+  {"left": 0.115, "top": 0.102, "right": 0.856, "bottom": 0.848, "topLight": 0.02},
+  {"left": 0.146, "top": 0.113, "right": 0.879, "bottom": 0.864, "topLight": 0.01},
+  {"left": 0.115, "top": 0.11, "right": 0.863, "bottom": 0.883, "topLight": 0.02},
+  {"left": 0.165, "top": 0.065, "right": 0.885, "bottom": 0.851, "topLight": 0.02},
+  {"left": 0.126, "top": 0.126, "right": 0.874, "bottom": 0.894, "topLight": 0.0},
+  {"left": 0.083, "top": 0.097, "right": 0.907, "bottom": 0.869, "topLight": 0.01}
+]

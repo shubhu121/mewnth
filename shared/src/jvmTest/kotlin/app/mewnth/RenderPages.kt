@@ -1,7 +1,5 @@
 package app.mewnth
 
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
 import app.mewnth.data.PlacedSticker
 import app.mewnth.model.CalendarEvent
@@ -26,8 +24,13 @@ class RenderPages {
     fun pages() {
         val only = (asked ?: return) - "1"
         for (theme in listOf("doodle", "meadow", "peekaboo", "riso", "pantry").filter { only.isEmpty() || it in only }) {
-            for (month in listOf(1, 3, 5, 8, 10, 11)) shot("$theme-%02d".format(month), theme, YearMonth(2027, month))
-            for (step in listOf(0.3f, 0.6f)) shot("$theme-turn-$step", theme, YearMonth(2027, 1), turn = step)
+            for (month in 1..11) shot("$theme-%02d".format(month), theme, YearMonth(2027, month))
+            shot("$theme-12", theme, YearMonth(2026, 12), Locale.US)
+            for (step in listOf(0.12f, 0.35f, 0.65f)) shot("$theme-turn-$step", theme, YearMonth(2027, 1), turn = step)
+            for (screen in Screen.All - Screen.Phone) {
+                shot("$theme-${screen.name}", theme, YearMonth(2027, 5), screen = screen)
+                shot("$theme-${screen.name}-12", theme, YearMonth(2026, 12), Locale.US, screen = screen)
+            }
         }
     }
 
@@ -39,7 +42,9 @@ class RenderPages {
         shot("sheet-editor", "peekaboo", january) { it.sheet = Sheet.Editor(LocalDate(2027, 1, 14)) }
         shot("sheet-themes", "riso", january) { it.sheet = Sheet.Themes }
         shot("sheet-settings", "meadow", january) { it.sheet = Sheet.Settings }
-        shot("stickers", "doodle", january) { it.stickerTrayOpen = true }
+        for (theme in listOf("doodle", "meadow", "peekaboo", "riso", "pantry")) {
+            shot("tray-$theme", theme, YearMonth(2027, 5)) { it.stickerTrayOpen = true }
+        }
         shot("japanese", "peekaboo", january, Locale.JAPAN)
         shot("hindi", "pantry", january, Locale.forLanguageTag("hi-IN"))
         shot("german", "pantry", YearMonth(2027, 9), Locale.GERMANY)
@@ -51,6 +56,7 @@ class RenderPages {
         month: YearMonth,
         locale: Locale = Locale.UK,
         turn: Float = 0f,
+        screen: Screen = Screen.Phone,
         prepare: (CalendarState) -> Unit = {},
     ) {
         Locale.setDefault(locale)
@@ -65,7 +71,7 @@ class RenderPages {
         }
         val state = CalendarState(app, fixedClock(LocalDate(month.year, month.month, 15)))
         prepare(state)
-        ImageComposeScene(720, 1600, Density(1.75f)) { App(state) }.use { scene ->
+        screen.scene { App(state) }.use { scene ->
             scene.render(0)
             runBlocking { state.deck.drag(turn) }
             var time = 0L

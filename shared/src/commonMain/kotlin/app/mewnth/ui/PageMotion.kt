@@ -1,12 +1,10 @@
 package app.mewnth.ui
 
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import app.mewnth.theme.LayoutKind
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sin
 
@@ -14,17 +12,17 @@ import kotlin.math.sin
 enum class VerticalSwipe { None, UpIsNext, DownIsNext }
 
 /**
- * How a page moves as the months go by. Offset 0 is the page being read, positive offsets are months still in the
- * pile, and a page leaves as its offset goes from 0 to -1. Only layer properties change, so nothing is redrawn.
+ * How a page moves as the months go by. Offset 0 is the page being read, positive offsets are months still to come, and
+ * a page leaves as its offset goes from 0 to -1. A resting page fills the screen; it only becomes a sheet of paper, with
+ * corners, a shadow, and other pages behind it, while it is moving. Only layer properties change, so nothing is redrawn.
  */
 abstract class PageMotion(val hapticSteps: Int, val verticalSwipe: VerticalSwipe = VerticalSwipe.None) {
-    abstract fun GraphicsLayerScope.move(offset: Float, index: Int, desk: Size, page: Rect)
-
-    open fun depth(offset: Float): Float = -offset
+    /** Moves a page of [size] that is leaving. [t] goes from 0, at rest, to 1, gone. */
+    abstract fun GraphicsLayerScope.leave(t: Float, size: Size)
 
     open fun showsBack(offset: Float): Boolean = false
 
-    open fun isVisible(offset: Float): Boolean = offset > -1f
+    fun isVisible(offset: Float): Boolean = offset > -1f && offset < 1f
 
     /** How far the art has risen from behind the paper: 0 is hidden, 1 is in place. */
     open fun artRise(offset: Float): Float = 1f
@@ -42,27 +40,15 @@ private fun phase(t: Float, from: Float, to: Float): Float = ((t - from) / (to -
 
 private fun smooth(t: Float): Float = t * t * (3 - 2 * t)
 
-/** Loose cards never lie quite square, and each keeps its own angle. */
-private fun GraphicsLayerScope.restInPile(offset: Float, index: Int) {
-    val amount = offset.coerceIn(0f, 1f)
-    val tilt = ((index * 7).mod(5) - 2).let { if (it == 0) 2.4f else it * 1.3f }
-    rotationZ = tilt * amount
-    translationX = tilt * 1.6f * density * amount
-    translationY = 3f * density * amount
-}
-
 /** Pick the card up, turn it over to see the drawing on its back, and put it aside. */
 private object CardFlip : PageMotion(hapticSteps = 2) {
-    override fun GraphicsLayerScope.move(offset: Float, index: Int, desk: Size, page: Rect) {
-        if (offset >= 0) return restInPile(offset, index)
-        val t = -offset
-        cameraDistance = 16f
-        rotationY = -180f * smooth(phase(t, 0f, 0.62f))
+    override fun GraphicsLayerScope.leave(t: Float, size: Size) {
         val lift = sin(PI.toFloat() * t)
-        scaleX = 1f + 0.05f * lift
+        cameraDistance = 18f
+        rotationY = -180f * smooth(phase(t, 0f, 0.62f))
+        scaleX = 1f - 0.14f * lift
         scaleY = scaleX
-        translationX = -(page.right * 1.12f) * phase(t, 0.24f, 1f).pow(1.7f)
-        translationY = -page.height * 0.04f * lift
+        translationX = -size.width * 1.15f * phase(t, 0.24f, 1f).pow(1.7f)
         rotationZ = -5f * smooth(t)
     }
 
@@ -71,24 +57,23 @@ private object CardFlip : PageMotion(hapticSteps = 2) {
 
 /** Slide the top postcard off the pile. */
 private object PostcardToss : PageMotion(hapticSteps = 2) {
-    override fun GraphicsLayerScope.move(offset: Float, index: Int, desk: Size, page: Rect) {
-        if (offset >= 0) return restInPile(offset, index)
-        val t = -offset
+    override fun GraphicsLayerScope.leave(t: Float, size: Size) {
         transformOrigin = TransformOrigin(0.5f, 0.9f)
-        translationX = -page.right * 1.35f * t
-        translationY = page.height * 0.05f * t * t
+        val grip = 1f - 0.06f * phase(t, 0f, 0.2f)
+        scaleX = grip
+        scaleY = grip
+        translationX = -size.width * 1.5f * t
+        translationY = size.height * 0.05f * t * t
         rotationZ = -17f * t
     }
 }
 
-/** Lift the card off the easel. The next cats climb up behind the edge of theirs. */
+/** Lift the card away. The next cats climb up behind the edge of theirs. */
 private object StandLift : PageMotion(hapticSteps = 3, verticalSwipe = VerticalSwipe.UpIsNext) {
-    override fun GraphicsLayerScope.move(offset: Float, index: Int, desk: Size, page: Rect) {
-        if (offset >= 0) return
-        val t = -offset
+    override fun GraphicsLayerScope.leave(t: Float, size: Size) {
         transformOrigin = TransformOrigin(0.5f, 1f)
-        translationY = -(page.bottom * 1.15f) * t.pow(1.25f)
-        rotationZ = 9f * sin(PI.toFloat() * t * 0.6f)
+        translationY = -size.height * 1.12f * t.pow(1.25f)
+        rotationZ = 8f * sin(PI.toFloat() * t * 0.6f)
     }
 
     override fun artRise(offset: Float): Float = 1f - smooth(phase(offset, 0f, 0.75f))
@@ -96,32 +81,21 @@ private object StandLift : PageMotion(hapticSteps = 3, verticalSwipe = VerticalS
 
 /** Tear along the perforation from the right, then let the sheet drop. */
 private object PadTear : PageMotion(hapticSteps = 14, verticalSwipe = VerticalSwipe.DownIsNext) {
-    override fun GraphicsLayerScope.move(offset: Float, index: Int, desk: Size, page: Rect) {
-        if (offset >= 0) return
-        val t = -offset
+    override fun GraphicsLayerScope.leave(t: Float, size: Size) {
         val fall = phase(t, 0.38f, 1f)
         transformOrigin = TransformOrigin(0f, 0f)
         rotationZ = 6f * smooth(phase(t, 0f, 0.45f)) + 12f * fall
-        translationY = (desk.height - page.top) * 1.15f * fall * fall
-        translationX = page.width * 0.10f * fall
+        translationY = size.height * 1.12f * fall * fall + size.width * 0.03f * phase(t, 0f, 0.2f)
+        translationX = size.width * 0.10f * fall
     }
 }
 
-/** Swing the strip out on its ring and tuck it behind the others. */
+/** Swing the strip out from where it hangs, and take it off. */
 private object RingSwing : PageMotion(hapticSteps = 3) {
-    private const val Fan = 6.5f
-
-    override fun GraphicsLayerScope.move(offset: Float, index: Int, desk: Size, page: Rect) {
-        transformOrigin = TransformOrigin(0.5f, 6f / 236f)
-        val swing = if (offset in -1f..0f) 58f * sin(PI.toFloat() * -offset) else 0f
-        rotationZ = swing - Fan * offset
+    override fun GraphicsLayerScope.leave(t: Float, size: Size) {
+        transformOrigin = TransformOrigin(0.5f, 0f)
+        rotationZ = 74f * t.pow(0.9f)
+        translationX = -size.width * 0.95f * t.pow(1.6f)
+        translationY = -size.width * 0.18f * t
     }
-
-    override fun depth(offset: Float): Float = when {
-        offset > -0.5f && offset <= 0f -> 1f
-        offset < 0f -> -abs(offset) - 0.05f
-        else -> -offset
-    }
-
-    override fun isVisible(offset: Float): Boolean = abs(offset) < 2.6f
 }
