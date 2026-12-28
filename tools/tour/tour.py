@@ -273,7 +273,7 @@ def place_widgets():
         tap(title)
         time.sleep(1)
         shot(f"widget-picker-{title.lower().replace(' ', '-')}")
-        tap("(?i)add( widget)?")
+        tap(f"Add {title} widget")
         time.sleep(5)
     home()
     time.sleep(8)
