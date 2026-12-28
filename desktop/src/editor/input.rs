@@ -50,7 +50,32 @@ impl Cluster {
         for i in 1..clusters.len() {
             clusters[i - 1].right = clusters[i].left;
         }
-        clusters
+        let mut cells = Vec::with_capacity(starts.len());
+        for cluster in clusters {
+            let from = starts.partition_point(|&i| i < cluster.bytes.start);
+            let to = starts.partition_point(|&i| i < cluster.bytes.end);
+            let count = to - from;
+            if count == 1 {
+                cells.push(cluster);
+                continue;
+            }
+            let advance = (cluster.right - cluster.left) / count as f32;
+            for i in 0..count {
+                let logical = if cluster.rtl { to - i - 1 } else { from + i };
+                let end = starts.get(logical + 1).copied().unwrap_or(text.len());
+                cells.push(Self {
+                    bytes: starts[logical]..end,
+                    left: cluster.left + advance * i as f32,
+                    right: if i + 1 == count {
+                        cluster.right
+                    } else {
+                        cluster.left + advance * (i + 1) as f32
+                    },
+                    rtl: cluster.rtl,
+                });
+            }
+        }
+        cells
     }
 
     fn edge(&self, trailing: bool) -> (usize, Pixels) {
@@ -117,18 +142,54 @@ impl Layout {
             .unwrap_or_else(|| self.shaped.len().saturating_sub(1))
     }
 
-    fn visual_step(&self, index: usize, affinity: bool, left: bool) -> (usize, bool) {
+    fn visual_step(
+        &self,
+        index: usize,
+        affinity: bool,
+        left: bool,
+        direction: Option<bool>,
+    ) -> (usize, bool, bool) {
         let x = self.offset_at(index, affinity);
-        let next = if left {
-            self.clusters.iter().rev().find(|c| c.left < x)
+        let prefer_rtl = direction.unwrap_or_else(|| {
+            self.clusters
+                .iter()
+                .find(|c| c.edge(affinity) == (index, x))
+                .is_some_and(|c| c.rtl)
+        });
+        let boundary = if left {
+            self.clusters
+                .iter()
+                .rev()
+                .find(|c| c.left < x)
+                .map(|c| c.left)
         } else {
-            self.clusters.iter().find(|c| c.right > x)
+            self.clusters.iter().find(|c| c.right > x).map(|c| c.right)
         };
-        let Some(cluster) = next else {
-            return (index, affinity);
+        let Some(boundary) = boundary else {
+            return (index, affinity, prefer_rtl);
+        };
+        let cluster = self
+            .clusters
+            .iter()
+            .filter(|c| c.left == boundary || c.right == boundary)
+            .min_by_key(|c| c.rtl != prefer_rtl)
+            .expect("boundary belongs to a visual cluster");
+        let trailing = (boundary == cluster.left) == cluster.rtl;
+        (cluster.edge(trailing).0, trailing, prefer_rtl)
+    }
+
+    fn collapse(&self, selection: Range<usize>, left: bool) -> Option<(usize, bool, bool)> {
+        let mut selected = self
+            .clusters
+            .iter()
+            .filter(|c| c.bytes.start < selection.end && c.bytes.end > selection.start);
+        let cluster = if left {
+            selected.next()?
+        } else {
+            selected.next_back()?
         };
         let trailing = left == cluster.rtl;
-        (cluster.edge(trailing).0, trailing)
+        Some((cluster.edge(trailing).0, trailing, cluster.rtl))
     }
 
     fn rects(&self, range: Range<usize>) -> Vec<Bounds<Pixels>> {
@@ -166,6 +227,7 @@ pub(super) struct Line {
     anchor: usize,
     head: usize,
     trailing: bool,
+    preferred_rtl: Option<bool>,
     pub marked: Option<Range<usize>>,
     layout: Option<Layout>,
 }
@@ -198,6 +260,7 @@ impl Line {
             anchor: text.len(),
             head: text.len(),
             trailing: true,
+            preferred_rtl: None,
             text,
             marked: None,
             layout: None,
@@ -221,6 +284,7 @@ impl Line {
         self.anchor = range.start;
         self.head = range.end;
         self.trailing = true;
+        self.preferred_rtl = None;
     }
 
     pub fn select_all(&mut self) {
@@ -228,6 +292,7 @@ impl Line {
     }
 
     fn move_to(&mut self, index: usize, extend: bool) {
+        self.preferred_rtl = None;
         self.trailing = index > self.head;
         if !extend {
             self.anchor = index;
@@ -238,15 +303,19 @@ impl Line {
     pub fn navigate(&mut self, key: &str, extend: bool, word: bool) {
         if !word
             && !extend
-            && self.head == self.anchor
             && matches!(key, "left" | "right")
             && let Some(layout) = &self.layout
             && !layout.clusters.is_empty()
             && layout.shaped.text.as_ref() == self.text
         {
-            let (index, affinity) = layout.visual_step(self.head, self.trailing, key == "left");
+            let left = key == "left";
+            let (index, affinity, direction) =
+                layout.collapse(self.selection(), left).unwrap_or_else(|| {
+                    layout.visual_step(self.head, self.trailing, left, self.preferred_rtl)
+                });
             self.move_to(index, false);
             self.trailing = affinity;
+            self.preferred_rtl = Some(direction);
             return;
         }
         let next = match key {
@@ -608,6 +677,54 @@ mod tests {
         };
         layout.shaped.text = text.to_owned().into();
         layout
+    }
+
+    #[test]
+    fn visual_round_trips_restore_the_logical_side_of_a_mixed_boundary() {
+        for (click, original, expected) in [(31., 5, "aאb"), (29., 1, "אבb")] {
+            let mut line = Line::new("aאבb".into());
+            line.layout = Some(bidi_layout(&line.text, &[0, 3, 1, 5]));
+            line.point_at(px(click), false, 1);
+            assert_eq!(line.head, original);
+            for key in ["left", "right"] {
+                line.navigate(key, false, false);
+            }
+            assert_eq!(line.head, original);
+            assert_eq!(
+                line.layout
+                    .as_ref()
+                    .unwrap()
+                    .offset_at(line.head, line.trailing),
+                px(30.)
+            );
+            line.erase(true, false);
+            assert_eq!(line.text, expected);
+        }
+    }
+
+    #[test]
+    fn arrows_collapse_selections_to_the_corresponding_visual_edge() {
+        let mut line = Line::new("שלום".into());
+        line.layout = Some(bidi_layout(&line.text, &[6, 4, 2, 0]));
+        for (key, expected) in [("right", 0), ("left", 8)] {
+            line.select_all();
+            for _ in 0..2 {
+                line.navigate(key, false, false);
+                assert_eq!(line.head, expected);
+                assert_eq!(line.anchor, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn a_ligature_retains_internal_grapheme_caret_stops() {
+        let mut line = Line::new("لا".into());
+        line.layout = Some(bidi_layout(&line.text, &[0]));
+        assert_eq!(line.layout.as_ref().unwrap().hit(px(6.)), (2, true));
+        for (key, expected) in [("right", 2), ("right", 0), ("left", 2), ("left", 4)] {
+            line.navigate(key, false, false);
+            assert_eq!(line.head, expected);
+        }
     }
 
     #[test]
