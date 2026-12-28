@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   verify:
-    if: github.event_name == 'workflow_dispatch' || (github.event.created && github.ref_protected)
+    if: github.event_name == 'workflow_dispatch' || (github.event.repository.private && github.event.created && github.ref_protected)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -53,7 +53,7 @@ jobs:
           tools/ci/check-apk.sh "${{ steps.check.outputs.version }}" "${{ steps.check.outputs.code }}"
 
   package:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.repository.private
     needs: verify
     environment: android-release
     runs-on: ubuntu-latest
@@ -69,7 +69,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Recheck refs after approval and install SDK
+      - name: Recheck refs and private visibility after approval and install SDK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -77,6 +77,8 @@ jobs:
             test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$ref" --jq .sha)" = "$(git rev-parse HEAD)"
           done
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-37.2' 'build-tools;37.0.0'
+          private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
+          test "$private" = true
       - name: Build with the existing update key
         env:
           MEWNTH_KEYSTORE_BASE64: ${{ secrets.MEWNTH_KEYSTORE_BASE64 }}
@@ -88,6 +90,12 @@ jobs:
         env:
           MEWNTH_SIGNING_SHA256: ${{ vars.MEWNTH_SIGNING_SHA256 }}
         run: tools/ci/check-apk.sh "${{ needs.verify.outputs.version }}" "${{ needs.verify.outputs.code }}"
+      - name: Recheck private visibility before uploading the signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
+          test "$private" = true
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -99,7 +107,7 @@ jobs:
           retention-days: 1
 
   draft:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.repository.private
     needs: [verify, package]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -122,6 +130,8 @@ jobs:
           done
           apk="Mewnth-$VERSION.apk"
           sha256sum --check "$apk.sha256"
+          private=$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)
+          test "$private" = true
           gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" --repo "$GITHUB_REPOSITORY" \
             --draft --verify-tag --title "Mewnth $VERSION" --generate-notes \
             --notes "Android $VERSION (build $CODE) · $COMMIT. Launch-checked on Android 17. Not an in-place update for debug-signed previews. Verify with: sha256sum -c $apk.sha256"

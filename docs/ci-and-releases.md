@@ -4,6 +4,8 @@
 
 After Linux passes, changes to shared app code, iOS, Gradle or CI also build the Apple silicon simulator app and check the embedded WidgetKit extension and theme resources. Draft PRs defer macOS until **Ready for review**. Superseded CI runs are cancelled. The optional tours are separate: a build check does not claim UI, widget placement, or midnight behavior passed.
 
+**Public repositories are source-first.** Mobile CI and the artifact-free dry run still work, but signing inputs, local drafts and hosted signing are private-only, even on protected tags. A GitHub release draft does not hide a [public Actions artifact](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts): signed-in readers could download the APK before publication. Before making a private repository public, stop active release runs and remove or let any retained private artifacts expire.
+
 ## Dry run
 
 Merge a reviewed PR that increments both Android `versionName` (`X.Y.Z`) and `versionCode` in `androidApp/build.gradle.kts`. Wait for green Mobile CI on the resulting **main push**. In Actions → **Android release** → **Run workflow**, select `main` and enter the proposed unused tag, e.g. `v0.2.3`. Manual runs always use disposable signing. They check the commit, tag, version, build and emulator; they never upload an APK, access the release environment, create a tag or write a release.
@@ -40,9 +42,9 @@ Leave GitHub signing secrets **unset**. Only a private `main` push saves `androi
 
 4. Only after explicit release approval, the owner creates the ordinary matching tag at that unchanged main SHA. No protected tag or GitHub environment is needed locally. Repeat step 3 on a clean emulator with **`--draft`** appended. This reruns verification, rechecks the private repository, main and existing tag, and creates only a private draft containing the tested APK, checksum and notes. The helper cannot create a tag or publish. If the tag moved, CI failed or the identity does not match, stop.
 
-## Optional protected hosted signing
+## Private repository: optional protected hosted signing
 
-Do not enable this on the current private Free plan. [GitHub's private rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) require a paid plan; [required environment reviewers](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) on private repositories require Enterprise. Unprotected tags never start hosted signing.
+Do not enable this on a private Free plan. [GitHub's private rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) require a paid plan; [required environment reviewers](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) on private repositories require Enterprise. Unprotected tags never start hosted signing.
 
 1. Protect `main` against direct pushes; require PR review and Mobile CI. Restrict creation of `v*` tags to trusted maintainers and block changes/deletion. A hosted release requires GitHub to report the tag as protected.
 2. Create the **android-release** environment. Allow only `v*` **tags** (no branches or PR refs), require a trusted reviewer, and verify the workflow and exact commit before approval. If the repository plan cannot enforce these controls, leave signing unconfigured. Do not put signing credentials in repository or organization secrets.
