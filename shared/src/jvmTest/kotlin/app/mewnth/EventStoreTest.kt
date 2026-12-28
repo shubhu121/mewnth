@@ -108,6 +108,35 @@ class EventStoreTest {
     }
 
     @Test
+    fun movingAMonthlySeriesToThe31stAndBackLosesNothing() = runBlocking {
+        app.events.save(monthly(LocalDate(2027, 2, 10)))
+        app.events.delete(stored().single(), LocalDate(2027, 4, 10), SeriesScope.This)
+        val before = dates(LocalDate(2027, 1, 1), LocalDate(2027, 12, 31))
+        val tenth = LocalDate(2027, 3, 10)
+        val last = LocalDate(2027, 3, 31)
+        app.events.save(monthly(last), stored().single(), tenth, SeriesScope.All)
+        assertEquals(listOf(last, LocalDate(2027, 5, 31), LocalDate(2027, 7, 31)), dates(LocalDate(2027, 1, 1), LocalDate(2027, 7, 31)))
+        app.events.save(monthly(last).copy(title = "Renamed"), stored().single(), last, SeriesScope.All)
+        app.events.save(monthly(tenth), stored().single(), last, SeriesScope.All)
+        assertEquals(before, dates(LocalDate(2027, 1, 1), LocalDate(2027, 12, 31)))
+        assertEquals(LocalDate(2027, 2, 10), before.first())
+    }
+
+    @Test
+    fun movingAYearlySeriesToALeapDayAndBackLosesNothing() = runBlocking {
+        val yearly = { date: LocalDate -> monthly(date).copy(repeat = Repeat.Yearly) }
+        app.events.save(yearly(LocalDate(2027, 2, 10)))
+        app.events.delete(stored().single(), LocalDate(2029, 2, 10), SeriesScope.This)
+        val before = dates(LocalDate(2027, 1, 1), LocalDate(2033, 12, 31))
+        val tenth = LocalDate(2028, 2, 10)
+        val leap = LocalDate(2028, 2, 29)
+        app.events.save(yearly(leap), stored().single(), tenth, SeriesScope.All)
+        assertEquals(listOf(leap, LocalDate(2032, 2, 29)), dates(LocalDate(2027, 1, 1), LocalDate(2033, 12, 31)))
+        app.events.save(yearly(tenth), stored().single(), leap, SeriesScope.All)
+        assertEquals(before, dates(LocalDate(2027, 1, 1), LocalDate(2033, 12, 31)))
+    }
+
+    @Test
     fun aDeletedMonthStaysDeletedWhenTheSeriesIsSplitOrMoved() = runBlocking {
         for (scope in listOf(SeriesScope.ThisAndFuture, SeriesScope.All)) {
             val start = LocalDate(2027, 1, 15)
