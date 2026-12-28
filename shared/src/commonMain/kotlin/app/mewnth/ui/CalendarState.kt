@@ -10,12 +10,10 @@ import app.mewnth.model.index
 import app.mewnth.model.monthFromIndex
 import app.mewnth.model.yearMonth
 import app.mewnth.ownOccurrences
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZoneContext
@@ -35,11 +33,7 @@ sealed interface Sheet {
 
 /** State of the calendar screen that outlives a recomposition: today, the open sheet, and the phone's own events. */
 @Stable
-class CalendarState(
-    val app: Mewnth,
-    private val scope: CoroutineScope,
-    private val clock: Clock = Clock.System,
-) {
+class CalendarState(val app: Mewnth, private val clock: Clock = Clock.System) {
     var today by mutableStateOf(clock.todayIn(TimeZoneContext.System.currentTimeZone()))
         private set
     val deck = DeckState(today.yearMonth)
@@ -51,7 +45,7 @@ class CalendarState(
     fun openDay(date: LocalDate) {
         stickerTrayOpen = false
         sheet = Sheet.Day(date)
-        if (date.yearMonth != deck.month) scope.launch { deck.turnTo(date.yearMonth) }
+        if (date.yearMonth != deck.month) deck.request(date.yearMonth)
     }
 
     fun refreshToday() {
@@ -59,7 +53,7 @@ class CalendarState(
         if (now == today) return
         val wasOnToday = deck.month == today.yearMonth
         today = now
-        if (wasOnToday) scope.launch { deck.turnTo(now.yearMonth) }
+        if (wasOnToday) deck.request(now.yearMonth)
     }
 
     /** Keeps today's mark right when the app stays open past midnight. */

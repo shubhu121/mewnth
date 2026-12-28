@@ -8,7 +8,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.lifecycleScope
 import app.mewnth.ui.App
 import app.mewnth.ui.CalendarState
 import kotlinx.datetime.LocalDate
@@ -21,7 +20,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         (application as MewnthApplication).permissions.attach(this)
-        state = CalendarState(mewnth, lifecycleScope)
+        state = CalendarState(mewnth)
         if (savedInstanceState == null) open(intent)
         setContent { App(state, onPictureShown = ::reportFullyDrawn) }
     }

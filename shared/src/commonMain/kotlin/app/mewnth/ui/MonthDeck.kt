@@ -72,7 +72,9 @@ import app.mewnth.theme.ThemePack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.YearMonth
@@ -110,8 +112,21 @@ class DeckState(initial: YearMonth) {
         anchor = page
     }
 
+    /** A month to turn to, set from outside the screen. The deck turns once it is on screen and has frames to draw. */
+    var requested by mutableStateOf<YearMonth?>(null)
+        private set
+
+    fun request(month: YearMonth) {
+        requested = month
+    }
+
+    internal suspend fun followRequests() = snapshotFlow { requested }.filterNotNull().collectLatest { month ->
+        turnTo(month)
+        if (requested == month) requested = null
+    }
+
     /** Turns to a month, riffling through at most the last two pages on the way. */
-    suspend fun turnTo(month: YearMonth) {
+    private suspend fun turnTo(month: YearMonth) {
         val page = pageOf(month)
         val distance = page - position.value
         if (abs(distance) > 2) {
@@ -144,6 +159,7 @@ fun MonthDeck(
     val rightToLeft = LocalLayoutDirection.current == LayoutDirection.Rtl
     val type = rememberTypeCase(themes, pack)
 
+    LaunchedEffect(state) { state.followRequests() }
     LaunchedEffect(state, motion) {
         var last = 0
         snapshotFlow { floor(state.position.value * motion.hapticSteps + 0.5f).toInt() }.drop(1).collect {

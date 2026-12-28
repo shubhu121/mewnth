@@ -106,6 +106,7 @@ def version():
 
 
 def launch():
+    settle()
     if OLDER:
         adb("install", "-r", OLDER, check=True)
         print("older version", version())
@@ -128,17 +129,25 @@ def launch():
 def update_keeps_events():
     adb("install", "-r", APK, check=True)
     open_app(f"mewnth://day/{today}")
-    find("Dentist")
+    find("Dentist", wait=30)
     shot("app-day-after-update")
     shell("input keyevent KEYCODE_BACK")
+
+
+def settle():
+    """A freshly booted phone is busy for minutes, long enough to look like a hung app."""
+    for _ in range(60):
+        load = float(shell("cat /proc/loadavg").split()[0])
+        if load < 3:
+            break
+        time.sleep(5)
+    print("load", load, flush=True)
 
 
 def write_events():
     for title in ("Dentist", "Lunch with Mia"):
         tap("New event")
         shell("input text " + title.replace(" ", "%s"))
-        time.sleep(1)
-        shell("input keyevent KEYCODE_BACK")
         time.sleep(1)
         if title == "Dentist":
             shot("app-editor")
@@ -274,6 +283,9 @@ def every_theme():
 
 
 def tap_widget_day():
+    open_app()
+    shell(f"input swipe {int(WIDTH * 0.85)} {HEIGHT // 2} {int(WIDTH * 0.2)} {HEIGHT // 2} 260")
+    time.sleep(2)
     home()
     x, y = find(".*December.*|.*January.*", wait=6)
     shell(f"input tap {x} {y}")

@@ -120,7 +120,7 @@ fun App(state: CalendarState, onPictureShown: () -> Unit = {}) {
             ) {
                 Dock(
                     today = locale.number(state.today.day),
-                    onToday = { scope.launch { state.deck.turnTo(state.today.yearMonth) } },
+                    onToday = { state.deck.request(state.today.yearMonth) },
                     onStickers = { state.stickerTrayOpen = true },
                     onAdd = {
                         val date = state.today.takeIf { it.yearMonth == state.deck.month } ?: state.deck.month.firstDay

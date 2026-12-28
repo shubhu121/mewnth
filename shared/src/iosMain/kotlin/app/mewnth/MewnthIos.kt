@@ -24,7 +24,7 @@ class MewnthIos(private val writeSnapshot: (String) -> Unit) {
     private val scope: CoroutineScope = MainScope()
     private var pending: Job? = null
     private val app = Mewnth(IosPlatform(onWidgetsChanged = ::publishSoon))
-    private val state = CalendarState(app, scope)
+    private val state = CalendarState(app)
 
     init {
         scope.launch {

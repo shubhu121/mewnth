@@ -10,8 +10,6 @@ import androidx.compose.ui.use
 import app.mewnth.data.PlacedSticker
 import app.mewnth.ui.App
 import app.mewnth.ui.CalendarState
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.jetbrains.skia.EncodedImageFormat
@@ -33,7 +31,7 @@ class RenderTurns {
             runBlocking {
                 app.events.placeSticker(PlacedSticker(LocalDate(2027, 1, 20), app.themes.pack(theme).stickers.first().let { "$theme/$it" }, 8f))
             }
-            val state = CalendarState(app, CoroutineScope(Dispatchers.Unconfined), fixedClock(LocalDate(2027, 1, 15)))
+            val state = CalendarState(app, fixedClock(LocalDate(2027, 1, 15)))
             ImageComposeScene(720, 1600, Density(1.75f)) { App(state) }.use { scene ->
                 repeat(20) {
                     scene.render(it * 16_666_667L)

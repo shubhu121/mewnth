@@ -35,7 +35,7 @@ jobs:
           ./gradlew :androidApp:assembleMeasure
           cp androidApp/build/outputs/apk/measure/androidApp-measure.apk tour.apk
       - name: Tour
-        run: tools/tour/emulator.sh "system-images;android-37.0;google_apis;x86_64" tour.apk tour $(ls older.apk 2>/dev/null)
+        run: tools/tour/emulator.sh "system-images;android-37.0;default;x86_64" tour.apk tour $(ls older.apk 2>/dev/null)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
