@@ -9,23 +9,16 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use chrono::{Datelike, NaiveDate, Weekday};
+use desk_art::Layout;
 use gpui::{
     Animation, AnimationExt, App, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, Font,
     Hsla, KeyDownEvent, Point, Resource, RetainAllImageCache, ScrollEvent, ScrollHandle,
     SharedString, Window, div, ease_out_quint, point, prelude::*, px, retain_all,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Layout {
-    Card,
-    Postcard,
-    Stand,
-    Split,
-    Strip,
-}
-
 pub struct Print {
     pub art: SharedString,
+    pub back: Option<SharedString>,
     pub title_font: Font,
     pub paper: Hsla,
     pub backdrop: Hsla,
@@ -138,6 +131,7 @@ pub struct Calendar {
     reveal_event: Option<usize>,
     reveal_date: bool,
     turn: usize,
+    turning: Option<(Instant, CalendarData)>,
     direction: f32,
     swipe: Option<Swipe>,
     drag: Option<Point<gpui::Pixels>>,
@@ -176,6 +170,7 @@ impl Calendar {
             reveal_event: None,
             reveal_date: false,
             turn: 0,
+            turning: None,
             direction: 0.,
             swipe: None,
             drag: None,
@@ -196,7 +191,17 @@ impl Calendar {
                 self.direction = if new > old { 1. } else { -1. };
             }
         }
-        self.data = data;
+        let changed_theme = self.data.theme != data.theme;
+        let previous = std::mem::replace(&mut self.data, data);
+        if changed_theme {
+            self.turning = None;
+        } else if self.face == Face::Month
+            && (old.year(), old.month()) != (new.year(), new.month())
+            && !cx.reduce_motion()
+        {
+            self.turning = Some((Instant::now(), previous));
+            self.direction = 0.;
+        }
         cx.notify();
     }
 
@@ -219,6 +224,13 @@ impl Calendar {
             months[(index + 1) % 12].art.clone(),
             months[(index + 11) % 12].art.clone(),
         ];
+        if let Some((_, previous)) = &self.turning {
+            let old = &months[previous.date.month0() as usize];
+            if !paths.contains(&old.art) {
+                paths.push(old.art.clone());
+            }
+            paths.extend(old.back.clone());
+        }
         if matches!(self.sheet, Some(Sheet::Themes)) {
             paths.extend(
                 self.themes
@@ -272,6 +284,7 @@ impl Calendar {
 
     fn act(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
+        self.turning = None;
         self.drag = None;
         match action {
             Action::Show(face) => self.show(face),
@@ -331,6 +344,7 @@ impl Calendar {
         }
         let action = match key.key.as_str() {
             "tab" => {
+                self.turning = None;
                 if mods.shift {
                     window.focus_prev(cx)
                 } else {
@@ -426,6 +440,13 @@ impl Calendar {
 
 impl Render for Calendar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some((started, _)) = &self.turning
+            && (self.face != Face::Month
+                || started.elapsed() >= month::TURN_TIME
+                || cx.reduce_motion())
+        {
+            self.turning = None;
+        }
         self.prepare_art(window, cx);
         let events = if self.face == Face::Day {
             self.data.events.get(&self.data.date).map_or(0, Vec::len)
@@ -438,7 +459,7 @@ impl Render for Calendar {
         let width = f32::from(viewport.width).max(320.);
         let height = f32::from(viewport.height).max(412.);
         let page: Div = match self.face {
-            Face::Month => self.month(width, height, window, cx),
+            Face::Month => self.month_page(width, height, window, cx),
             Face::Day => self.day(width, height, window, cx),
             Face::Year => self.year(width, height, cx),
         };

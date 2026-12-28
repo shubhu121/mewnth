@@ -76,6 +76,19 @@ fn slots(events: &[Event]) -> Vec<Slot<'_>> {
 }
 
 impl Calendar {
+    pub fn reveal_saved(&mut self, id: i64, cx: &mut Context<Self>) {
+        self.show(Face::Day);
+        if let Some(events) = self.data.events.get(&self.data.date) {
+            let all_day = events.iter().filter(|event| event.minutes.is_none());
+            self.reveal_event = all_day
+                .map(|event| event.id)
+                .chain(slots(events).iter().map(|slot| slot.event.id))
+                .position(|event| event == id);
+            self.reveal_date = true;
+        }
+        cx.notify();
+    }
+
     pub(super) fn day(&self, width: f32, height: f32, window: &Window, cx: &Context<Self>) -> Div {
         let date = self.data.date;
         let events = self.data.events.get(&date).map_or(&[][..], Vec::as_slice);
@@ -160,7 +173,12 @@ impl Calendar {
         let schedule_height = height - FOOT - head - week;
         let view_height = schedule_height - rail;
         if self.reveal_date {
-            let start = timed.first().map_or(9 * 60, |s| s.start);
+            let start = self
+                .reveal_event
+                .and_then(|i| i.checked_sub(events.len() - timed.len()))
+                .and_then(|i| timed.get(i))
+                .or_else(|| timed.first())
+                .map_or(9 * 60, |s| s.start);
             let offset =
                 (y(start) - view_height * 0.18).clamp(0., 24. * HOUR - view_height.min(24. * HOUR));
             self.scroll.set_offset(point(px(0.), px(-offset)));
@@ -324,11 +342,16 @@ impl Calendar {
                 let top = 16. + y(s.start);
                 if self.reveal_event == Some(index) {
                     let size = self.scroll.bounds().size;
-                    let offset = self.scroll.offset();
-                    self.scroll.set_offset(point(
-                        reveal(offset.x, left, span, size.width),
-                        reveal(offset.y, top, height, size.height),
-                    ));
+                    if size.width <= px(0.) {
+                        self.scroll
+                            .set_offset(point(px(-left + GUTTER), self.scroll.offset().y));
+                    } else {
+                        let offset = self.scroll.offset();
+                        self.scroll.set_offset(point(
+                            reveal(offset.x, left, span, size.width),
+                            reveal(offset.y, top, height, size.height),
+                        ));
+                    }
                 }
                 let color = if s.column % 2 == 0 { accent } else { ink };
                 let time = format!("{} – {}", clock(s.start), clock(s.end));

@@ -1,28 +1,79 @@
 use chrono::{Datelike, NaiveDate};
+use desk_core::MonthGrid;
 use gpui::{
-    Context, Div, MouseButton, MouseDownEvent, MouseUpEvent, Stateful, Window, div, prelude::*, px,
+    Context, Div, MouseButton, MouseDownEvent, MouseUpEvent, ObjectFit, Stateful, Window, div, img,
+    prelude::*, px,
 };
+use std::time::Duration;
 
 use super::controls::FOOT;
 use super::print::{
-    art, center, column, event_mark, first, fitted, offset, pantry_title, row, sticker, text,
-    title, today_mark, weekdays, weekend,
+    art, center, column, event_mark, fitted, pantry_title, row, sticker, text, title, today_mark,
+    weekdays, weekend,
 };
 use super::{Action, Calendar, Face, Intent, Layout, Sheet};
 
+pub(super) const TURN_TIME: Duration = Duration::from_millis(390);
+
 impl Calendar {
-    pub(super) fn month(
-        &self,
+    pub(super) fn month_page(
+        &mut self,
         width: f32,
         height: f32,
         window: &Window,
         cx: &Context<Self>,
     ) -> Div {
+        let page = self.month(width, height, window, cx);
+        let Some((start, mut old)) = self.turning.take() else {
+            return page;
+        };
+        window.request_animation_frame();
+        let t = (start.elapsed().as_secs_f32() / TURN_TIME.as_secs_f32()).min(1.);
+        let direction = if self.data.date > old.date { -1. } else { 1. };
+        let lift = (std::f32::consts::PI * t).sin();
+        let flip = (t / 0.62).min(1.);
+        let projection = (std::f32::consts::PI * flip * flip * (3. - 2. * flip)).cos();
+        let card_h = height * (1. - 0.14 * lift);
+        let card_w = (width * projection.abs() * (1. - 0.14 * lift)).max(2.);
+        let travel = ((t - 0.24) / 0.76).max(0.).powf(1.7);
+        let left = (width - card_w) / 2. + direction * width * 1.15 * travel;
+        let p = &self.theme().months[old.date.month0() as usize];
+        let mut leaf = center()
+            .id("turning-sheet")
+            .absolute()
+            .left(px(left))
+            .top(px((height - card_h) / 2.))
+            .w(px(card_w))
+            .h(px(card_h))
+            .bg(p.paper)
+            .rounded(px(22. * lift))
+            .shadow_xl()
+            .overflow_hidden();
+        if projection >= 0. {
+            std::mem::swap(&mut old, &mut self.data);
+            let front = self.month(width, height, window, cx);
+            std::mem::swap(&mut old, &mut self.data);
+            leaf = leaf.child(front.flex_none().w(px(width)).h(px(height)));
+        } else {
+            let back = p.back.as_ref().unwrap_or(&p.art);
+            leaf = leaf.child(
+                img(back.clone())
+                    .image_cache(&self.art_cache)
+                    .size_full()
+                    .object_fit(ObjectFit::Contain),
+            );
+        }
+        self.turning = Some((start, old));
+        div()
+            .relative()
+            .child(page)
+            .child(leaf.child(div().absolute().inset_0().occlude()))
+    }
+
+    fn month(&self, width: f32, height: f32, window: &Window, cx: &Context<Self>) -> Div {
         let date = self.data.date;
-        let start = first(date, date.month());
-        let lead = offset(start, self.data.week_start);
-        let days = u32::from(date.num_days_in_month());
-        let rows = (lead + days).div_ceil(7);
+        let grid = MonthGrid::new(date, self.data.week_start);
+        let rows = grid.rows();
         let wide = width >= 680. && width >= height * 1.12;
         let calendar_width = if wide { (width * 0.5).max(360.) } else { width };
         let sheet = calendar_width.min(856.);
@@ -85,11 +136,10 @@ impl Calendar {
                     .h(px(cell_height))
                     .flex_none()
                     .children((0..7).map(|c| {
-                        let n = (r * 7 + c + 1).saturating_sub(lead);
                         center()
                             .w(px(cell_width))
                             .h_full()
-                            .when_some(start.with_day(n), |v, day| {
+                            .when_some(grid.date_at(r, c), |v, day| {
                                 v.child(self.date_cell(day, cell_width, cell_height, cx))
                             })
                     }))
