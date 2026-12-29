@@ -13,7 +13,8 @@ jobs:
     if: >-
       github.repository == 'shubhu121/mewnth' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.head_ref == 'release/desk-0.1.0-windows-x64' &&
+      github.event.pull_request.number == 7 &&
+      github.head_ref == 'capy/verify-the-pinned-mewnth' &&
       github.event.pull_request.base.sha == '7b8cfff1acd60968a6bb54be97650c183296fd66'
     runs-on: windows-2025
     timeout-minutes: 45
