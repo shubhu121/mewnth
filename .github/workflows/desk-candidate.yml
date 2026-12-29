@@ -46,9 +46,10 @@ jobs:
           Write-Host "Shader compiler: $env:GPUI_FXC_PATH"
           cargo build --locked --release --bin mewnth-desk
           $release = "target/$env:CARGO_BUILD_TARGET/release"
-          $shaders = @(Get-ChildItem "$release/build/gpui_renderer_d3d11-*/out/*.cso" -File)
+          $shaders = @(Get-ChildItem "$release/build" -Recurse -Filter '*.cso' -File |
+            Where-Object FullName -like '*gpui_renderer_d3d11*')
           if ($shaders.Count -ne 16 -or ($shaders | Where-Object Length -eq 0)) {
-            throw 'Expected 16 nonempty Direct3D shaders.'
+            throw "Expected 16 nonempty Direct3D shaders; found $($shaders.Count) objects."
           }
           $hash = (Get-FileHash "$release/mewnth-desk.exe" -Algorithm SHA256).Hash
           "MEWNTH_BUILD_SHA256=$hash" >> $env:GITHUB_ENV
@@ -73,8 +74,9 @@ jobs:
       - name: Include corresponding source links and notices
         shell: python
         run: |
-          import html, json, os, re, subprocess
+          import hashlib, html, json, os, re, subprocess
           from pathlib import Path
+          from urllib.request import urlopen
 
           source = 'https://github.com/shubhu121/mewnth/tree/' + os.environ['SOURCE']
           docs = Path(subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip()) / 'share/doc/rust'
@@ -87,6 +89,11 @@ jobs:
                    'SQLite 3.55.0 (public domain): https://sqlite.org/copyright.html',
                    'Cargo packages, including build and test tools. Unmodified sources at the URLs below. '
                    'option-ext 0.2.0 source is available under MPL-2.0.']
+          link = 'https://raw.githubusercontent.com/AccessKit/accesskit/a55d3e1a18bb9ef0e4bccc9083fb13c3e0ad8969/LICENSE.chromium'
+          chromium = urlopen(link, timeout=30).read()
+          if hashlib.sha256(chromium).hexdigest() != '845022e0c1db1abb41a6ba4cd3c4b674ec290f3359d9d3c78ae558d4c0ed9308':
+              raise ValueError('Unexpected AccessKit Chromium notice')
+          parts.extend(['AccessKit: Chromium-derived code', link, chromium.decode()])
           notices = {}
           for p in packages:
               if not p['source']:
@@ -96,9 +103,12 @@ jobs:
               url = f'https://static.crates.io/crates/{name}/{name}-{version}.crate'
               parts.append(f'{name} {version} | {license} | {url}')
               files = sorted(f for f in base.iterdir() if f.is_file() and
-                             f.name.upper().startswith(('LICENSE', 'LICENCE', 'COPYRIGHT', 'AUTHORS', 'NOTICE', 'PATENTS', 'UNLICENSE')))
+                             f.name.upper().startswith(('LICENSE', 'LICENCE', 'COPYRIGHT', 'COPYING', 'AUTHORS', 'NOTICE',
+                                                        'PATENTS', 'UNLICENSE', 'THIRD_PARTY_NOTICES', 'CONTRIBUTORS')))
               if name == 'regex-syntax':
                   files.append(base / 'src/unicode_tables/LICENSE-UNICODE')
+              if name == 'option-ext':
+                  files.extend(base / path for path in ('Cargo.toml', 'src/impl.rs', 'src/lib.rs'))
               if not files and 'Apache-2.0' in license:
                   files.append(docs / 'licenses/Apache-2.0.txt')
               if not files:
@@ -108,6 +118,15 @@ jobs:
               for f in files:
                   text = f.read_text('cp1252' if f.name == 'PATENTS' else 'utf-8')
                   notices.setdefault(text, []).append(f'{name} {version} / {f.name}')
+              for f in sorted((base / 'src').rglob('*')):
+                  if f.suffix not in ('.rs', '.hlsl') or not f.is_file():
+                      continue
+                  src = f.read_text('utf-8')
+                  if 'copyright' not in src.lower():
+                      continue
+                  for block in re.findall(r'(?m)/\*[\s\S]*?\*/|(?:^[ \t]*//[^\n]*\n)+', src):
+                      if re.search(r'(?im)^[ /*#!;\t]*copyright (?:\(c\)|\d|the |[a-z]+ [a-z]+\.)', block):
+                          notices.setdefault(block, []).append(f'{name} {version} / {f.relative_to(base).as_posix()}')
           for text, labels in notices.items():
               parts.extend([', '.join(labels), text])
           for ofl in sorted(Path('../shared/src/commonMain/composeResources/files/themes').glob('*/fonts/OFL-*.txt')):
