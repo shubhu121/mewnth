@@ -1,0 +1,124 @@
+name: Mewnth Desk 0.1.0 Windows candidate
+
+on:
+  pull_request:
+    branches: [main]
+    paths: [.github/workflows/desk-candidate.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: >-
+      github.repository == 'shubhu121/mewnth' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'release/desk-0.1.0-windows-x64' &&
+      github.event.pull_request.base.sha == '7b8cfff1acd60968a6bb54be97650c183296fd66'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: desktop
+        shell: pwsh
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.0-x86_64-pc-windows-msvc
+      CARGO_BUILD_TARGET: x86_64-pc-windows-msvc
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+      SOURCE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+      - name: Build pinned main with the Windows SDK
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((git rev-parse HEAD) -ne $env:SOURCE) { throw 'Unexpected checkout.' }
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
+          rustc -vV
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\fxc.exe" -File |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+          if (-not $fxc -or $env:GPUI_SHADERS_DIR) { throw 'Compile shaders with the x64 SDK.' }
+          $env:GPUI_FXC_PATH = $fxc.FullName
+          "GPUI_FXC_PATH=$env:GPUI_FXC_PATH" >> $env:GITHUB_ENV
+          Write-Host "Shader compiler: $env:GPUI_FXC_PATH"
+          cargo build --locked --release --bin mewnth-desk
+          $release = "target/$env:CARGO_BUILD_TARGET/release"
+          $shaders = @(Get-ChildItem "$release/build/gpui_renderer_d3d11-*/out/*.cso" -File)
+          if ($shaders.Count -ne 16 -or ($shaders | Where-Object Length -eq 0)) {
+            throw 'Expected 16 nonempty Direct3D shaders.'
+          }
+          $hash = (Get-FileHash "$release/mewnth-desk.exe" -Algorithm SHA256).Hash
+          "MEWNTH_BUILD_SHA256=$hash" >> $env:GITHUB_ENV
+          "Built $env:SOURCE with $($shaders.Count) shaders. Windows x64 SHA-256: $hash" |
+            Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY
+      - name: Test the release workspace
+        run: cargo test --locked --release --workspace
+      - name: Launch the executable alone with the original smoke check
+        timeout-minutes: 2
+        run: |
+          $root = "$env:RUNNER_TEMP/standalone"
+          $bin = "$root/desktop/target/release"
+          New-Item -ItemType Directory -Path $bin, "$root/tools/desktop" | Out-Null
+          Copy-Item "target/$env:CARGO_BUILD_TARGET/release/mewnth-desk.exe" $bin
+          Copy-Item ../tools/desktop/smoke-windows.ps1 "$root/tools/desktop"
+          & "$root/tools/desktop/smoke-windows.ps1"
+          $exe = 'target/Mewnth-Desk-0.1.0-windows-x64.exe'
+          Move-Item "$bin/mewnth-desk.exe" $exe
+          if ((Get-FileHash $exe -Algorithm SHA256).Hash -ne $env:MEWNTH_BUILD_SHA256) {
+            throw 'The candidate changed after the build.'
+          }
+      - name: Include corresponding source links and notices
+        shell: python
+        run: |
+          import html, json, os, re, subprocess
+          from pathlib import Path
+
+          source = 'https://github.com/shubhu121/mewnth/tree/' + os.environ['SOURCE']
+          docs = Path(subprocess.check_output(['rustc', '--print', 'sysroot'], text=True).strip()) / 'share/doc/rust'
+          packages = json.loads(subprocess.check_output(['cargo', 'metadata', '--format-version=1', '--locked',
+                                                         '--filter-platform', os.environ['CARGO_BUILD_TARGET']]))['packages']
+          parts = ['Mewnth Desk 0.1.0 | Windows x64 | unsigned', 'Source and build scripts: ' + source,
+                   'See docs/desktop.md. Build with Rust 1.100.0, --target x86_64-pc-windows-msvc and '
+                   'RUSTFLAGS="-C target-feature=+crt-static". Run the EXE on Windows 11 x64.',
+                   Path('../NOTICES.md').read_text('utf-8'), Path('../LICENSE').read_text('utf-8'),
+                   'SQLite 3.55.0 (public domain): https://sqlite.org/copyright.html',
+                   'Cargo packages, including build and test tools. Unmodified sources at the URLs below. '
+                   'option-ext 0.2.0 source is available under MPL-2.0.']
+          notices = {}
+          for p in packages:
+              if not p['source']:
+                  continue
+              name, version, license = p['name'], p['version'], p['license']
+              base = Path(p['manifest_path']).parent
+              url = f'https://static.crates.io/crates/{name}/{name}-{version}.crate'
+              parts.append(f'{name} {version} | {license} | {url}')
+              files = sorted(f for f in base.iterdir() if f.is_file() and
+                             f.name.upper().startswith(('LICENSE', 'LICENCE', 'COPYRIGHT', 'AUTHORS', 'NOTICE', 'PATENTS', 'UNLICENSE')))
+              if name == 'regex-syntax':
+                  files.append(base / 'src/unicode_tables/LICENSE-UNICODE')
+              if not files and 'Apache-2.0' in license:
+                  files.append(docs / 'licenses/Apache-2.0.txt')
+              if not files:
+                  owner = {'taffy': '2018 Visly Inc.\nCopyright (c) 2026 Taffy Authors',
+                           'seahash': 'ticki, Tom Almeida and SeaHash contributors'}[name]
+                  parts.append((docs / 'licenses/MIT.txt').read_text('utf-8').replace('<year> <copyright holders>', owner))
+              for f in files:
+                  text = f.read_text('cp1252' if f.name == 'PATENTS' else 'utf-8')
+                  notices.setdefault(text, []).append(f'{name} {version} / {f.name}')
+          for text, labels in notices.items():
+              parts.extend([', '.join(labels), text])
+          for ofl in sorted(Path('../shared/src/commonMain/composeResources/files/themes').glob('*/fonts/OFL-*.txt')):
+              parts.extend([ofl.name, ofl.read_text('utf-8')])
+          rust = (docs / 'COPYRIGHT-library.html').read_text('utf-8')
+          parts.append(html.unescape(re.sub('<[^>]+>', '', rust)))
+          Path('target/Mewnth-Desk-0.1.0-NOTICES.txt').write_text('\n\n'.join(parts), encoding='utf-8', newline='\n')
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unsigned-desk-0.1.0-windows-x64-7b8cfff-${{ github.run_attempt }}
+          path: |
+            desktop/target/Mewnth-Desk-0.1.0-windows-x64.exe
+            desktop/target/Mewnth-Desk-0.1.0-NOTICES.txt
+          retention-days: 1
+          if-no-files-found: error
