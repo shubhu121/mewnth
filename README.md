@@ -2,6 +2,8 @@
 
 An illustrated calendar for Android, iOS and Windows. Turn the page for a new scene each month, mark a date with a sticker, or plan your day with timed and all-day events.
 
+I’m a Capy Ambassador, and I built Mewnth with [Capy.ai](https://capy.ai).
+
 ![December calendars in Doodle, Meadow, Peekaboo, Pantry and Riso, from left to right](docs/images/android-0.2.3.webp)
 
 *Doodle, Meadow, Peekaboo, Pantry and Riso in the Android 0.2.3 emulator preview. The full-screen layout may differ from your checkout.*
